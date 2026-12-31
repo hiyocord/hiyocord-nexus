@@ -5,7 +5,7 @@ import type { HonoEnv } from '../../types';
 import discordApiProxy from './discord-api-proxy';
 
 describe('discord api proxy', () => {
-  const fetchMock = vi.fn(async () => new Response('{"id":"1"}'));
+  const fetchMock = vi.fn(async (_req: Request) => new Response('{"id":"1"}'));
 
   beforeEach(() => {
     fetchMock.mockClear();
@@ -15,14 +15,17 @@ describe('discord api proxy', () => {
     vi.unstubAllGlobals();
   });
 
-  const call = async (approval: string | null) => {
+  const call = async (
+    approval: string | null,
+    { permissions = [{ type: 'DISCORD_BOT' }] as unknown[], path = '/users/@me', method = 'GET', body = '' } = {}
+  ) => {
     const { publicKey, privateKey } = await getAlgorithm('ed25519').generateKeyPair();
     const stored: Record<string, unknown> = {
       'manifest:target': {
         id: 'target',
         public_key: publicKey,
         signature_algorithm: 'ed25519',
-        permissions: [{ type: 'DISCORD_BOT' }],
+        permissions,
       },
       'approval:target': approval && { status: approval, updated_at: 0 },
     };
@@ -30,11 +33,11 @@ describe('discord api proxy', () => {
       'ed25519',
       privateKey,
       { 'X-Hiyocord-Manifest-Id': 'target' },
-      new ArrayBuffer(0)
+      new TextEncoder().encode(body).buffer
     );
     const app = new Hono<HonoEnv>();
     discordApiProxy(app);
-    return app.request('http://localhost/proxy/discord/api/v10/users/@me', { headers }, {
+    return app.request(`https://nexus.example.com/proxy/discord/api/v10${path}`, { method, headers, ...(body && { body }) }, {
       KV: { get: async (key: string) => stored[key] ?? null },
       DISCORD_BOT_TOKEN: 'token',
     } as unknown as HonoEnv['Bindings']);
@@ -48,5 +51,50 @@ describe('discord api proxy', () => {
   it.each(['approved', null])('accepts a service whose approval is %s', async (approval) => {
     expect((await call(approval)).status).toBe(200);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  describe('DISCORD_API_SCOPE', () => {
+    const permissions = [
+      { type: 'DISCORD_API_SCOPE', scopes: { '/channels/:channel_id/messages': ['POST'] } },
+      { type: 'DISCORD_API_SCOPE', scopes: { '/guilds/:guild_id/members/:user_id': ['GET'] } },
+    ];
+
+    it.each([
+      ['POST', '/channels/1/messages'],
+      ['GET', '/guilds/1/members/2'],
+      ['GET', '/guilds/1/members/2?with_counts=true'],
+    ])('allows %s %s', async (method, path) => {
+      expect((await call('approved', { permissions, method, path })).status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['GET', '/channels/1/messages'],
+      ['DELETE', '/channels/1'],
+      ['GET', '/users/@me'],
+      ['GET', '/guilds/1/members/2%2F..%2F3'],
+      ['GET', '/guilds/1/members/2/../../../../users/@me'],
+    ])('rejects %s %s', async (method, path) => {
+      expect((await call('approved', { permissions, method, path })).status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects everything without permissions', async () => {
+      expect((await call('approved', { permissions: [] })).status).toBe(403);
+    });
+  });
+
+  it('forwards method, query, and body to Discord', async () => {
+    await call('approved', { method: 'POST', path: '/channels/1/messages?wait=true', body: '{"content":"hi"}' });
+    const request = fetchMock.mock.calls[0]![0];
+    expect(request.method).toBe('POST');
+    expect(request.url).toBe('https://discord.com/api/v10/channels/1/messages?wait=true');
+    expect(await request.text()).toBe('{"content":"hi"}');
+    expect(request.headers.get('Authorization')).toBe('Bot token');
+  });
+
+  it('returns the status from Discord as is', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect((await call('approved', { method: 'DELETE', path: '/channels/1/messages/2' })).status).toBe(204);
   });
 });

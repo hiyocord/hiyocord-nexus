@@ -16,7 +16,15 @@ export default (app: Hono<HonoEnv>) => {
       return c.json({ error: "Manifest is not approved" }, 403);
     }
 
-    return c.json(await DiscordApiProxyService(ctx, c.req.raw, manifestId));
+    const response = await DiscordApiProxyService(ctx, c.req.raw, manifestId);
+    if (!response) {
+      return c.json({ error: "Discord API is not permitted" }, 403);
+    }
+    // 204などもそのまま返す
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json" },
+    });
   })
 }
 
