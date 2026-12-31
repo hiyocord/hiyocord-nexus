@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "hiyocord-nexus",
+  "main": "./src/index.ts",
+  "compatibility_date": "2025-10-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "preview_urls": true,
+  "observability": { "enabled": true },
+  // 環境ごとに異なるKVのIDとドメインは、ここには書かずデプロイ時に指定する
+  "kv_namespaces": [{ "binding": "KV" }],
+  "assets": {
+    "directory": "../hiyocord-nexus-web/dist",
+    "not_found_handling": "single-page-application",
+    // 画面遷移のリクエストもWorkerで処理するパス
+    "run_worker_first": ["/api/*", "/interactions", "/proxy/*", "/.well-known/*"]
+  }
+}

@@ -2,11 +2,22 @@
 
 [管理画面](../hiyocord-nexus-web)も、静的アセットとしてこのWorkerから配信する。先に管理画面のビルドが必要なので、ルートで `npm run build` を実行する。
 
-## デプロイ時の環境変数
-
-| 変数 | 説明 |
-|---|---|
-| `HIYOCORD_NEXUS_KV_ID` | KVのID |
-| `NEXUS_DOMAIN` | 配信する独自ドメイン。未設定の場合は `workers.dev` で配信する |
-
 管理画面にログインするには、Discord Developer PortalのOAuth2のRedirectsに `https://<配信するドメイン>/callback` を登録する。
+
+## デプロイ
+
+ルートで `npm run build` の後に `npm run deploy` を実行する。`workers.dev` で配信し、KVがなければ作成する。
+
+KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiyocord_nexus/wrangler.json` に書き込む([CI](../../.github/workflows/ci.yaml)の `set environment` を参照)。
+
+## 成果物の配布
+
+[release](../../.github/workflows/release.yaml)ワークフローを手動で実行すると、`package.json` の版で `hiyocord-nexus@<版>` のGitHub Releaseを作る。
+
+| ファイル | 内容 |
+|---|---|
+| `bundle.tar.gz` | `worker/`(Workerのコード)と `assets/`(管理画面) |
+| `release.json` | 版、Workerの設定、`bundle.tar.gz` のSHA-256 |
+| `release.json.sig` | `release.json` のEd25519署名(base64) |
+
+署名鍵は、`release` environmentのシークレット `RELEASE_SIGNING_KEY` に登録する。形式は `npx gen-key --format=json` が出力する `private_key` と同じ。
