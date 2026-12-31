@@ -6,7 +6,7 @@ service:
   kind: worker
 image: node:24
 install: npm ci
-build: npm run build
+build: npm --prefix ../.. run build
 env:
   build:
     - NODE_AUTH_TOKEN

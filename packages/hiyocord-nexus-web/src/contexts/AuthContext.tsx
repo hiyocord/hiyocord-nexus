@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkAuth = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_NEXUS_URL}/api/auth/me`, {
+      const response = await fetch('/api/auth/me', {
         credentials: 'include',
       });
 
@@ -52,12 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = () => {
     const origin = window.location.origin;
-    window.location.href = `${import.meta.env.VITE_NEXUS_URL}/api/auth/discord/authorize?origin=${encodeURIComponent(origin)}`;
+    window.location.href = `/api/auth/discord/authorize?origin=${encodeURIComponent(origin)}`;
   };
 
   const logout = async () => {
     try {
-      await fetch(`${import.meta.env.VITE_NEXUS_URL}/api/auth/logout`, {
+      await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'include',
       });

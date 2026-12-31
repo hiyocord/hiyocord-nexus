@@ -6,9 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "predeploy": "wrangler-configurer generate",
-    "deploy": "wrangler pages deploy dist"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@hiyocord/hiyocord-nexus-core": "^0.8.4",
