@@ -61,7 +61,6 @@ export default (app: Hono<HonoEnv>) => {
 
       const tokenData = await tokenResponse.json() as { access_token: string }
 
-      console.log('Discord token data:', tokenData )
       // Discordユーザー情報取得
       const { response, data: user} = await getClient(tokenData.access_token, {tokenType: "Bearer"}).GET('/users/@me')
 
