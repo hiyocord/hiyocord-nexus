@@ -8,6 +8,7 @@ on:
 
 env:
   HIYOCORD_NEXUS_KV_ID: ${{ vars.HIYOCORD_NEXUS_KV_ID }}
+  NEXUS_DOMAIN: nexus.hiyocord.org
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
 jobs:
@@ -31,8 +32,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: build
         run: npm run build
-        env:
-          VITE_NEXUS_URL: ${{ secrets.NEXUS_URL }}
       - uses: actions/cache/save@v6
         with:
           path: packages/**/dist

@@ -18,7 +18,7 @@ export function Callback() {
 
     const authenticate = async () => {
       try {
-        const response = await fetch(`${import.meta.env.VITE_NEXUS_URL}/api/auth/discord`, {
+        const response = await fetch('/api/auth/discord', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
