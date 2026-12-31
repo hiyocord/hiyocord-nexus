@@ -50,21 +50,31 @@ const registerCommandSet = async (
   }
 }
 
-const deleteDiscordCommands = async (
+/**
+ * 承認待ちに戻したサービスのコマンドだけをDiscordから外す
+ * (PUTは全件置き換えなので、承認済みのほかのサービスのコマンドを登録し直す)
+ */
+const unregisterDiscordCommands = async (
   ctx: ApplicationContext,
-  global: DiscordCommand[],
-  guild: {[k: string]: DiscordCommand[]}
+  existing: ManifestLatestVersion
 ) => {
+  const approvalStore = ApprovalStore(ctx)
+  const others = (await ManifestStore(ctx).findAll()).filter(it => it.id !== existing.id)
+  const statuses = await Promise.all(others.map(it => approvalStore.get(it.id)))
+  // 承認状態が存在しない場合はapprovedとして扱う（後方互換性）
+  const approved = others.filter((_, i) => (statuses[i]?.status ?? 'approved') === 'approved')
+
+  const { global, guild } = getCommandObject(approved)
+  const guildIds = new Set([
+    ...Object.keys(guild),
+    ...Object.keys(getCommandObject([existing]).guild)
+  ])
+
   const baseUrl = `https://discord.com/api/v10/applications/${ctx.discord.getApplicationId()}`
-
-  // グローバルコマンド削除
-  await registerCommandSet(`${baseUrl}/commands`, [], ctx.discord.getToken())
-
-  // ギルドコマンド削除
-  const req = Object.keys(guild).map(k =>
-    registerCommandSet(`${baseUrl}/guilds/${k}/commands`, [], ctx.discord.getToken())
-  )
-  await Promise.all(req)
+  await registerCommandSet(`${baseUrl}/commands`, global, ctx.discord.getToken())
+  await Promise.all(Array.from(guildIds).map(id =>
+    registerCommandSet(`${baseUrl}/guilds/${id}/commands`, guild[id] ?? [], ctx.discord.getToken())
+  ))
 }
 
 const hasPermissionsChanged = (oldManifest: ManifestLatestVersion, newManifest: ManifestLatestVersion): boolean => {
@@ -81,6 +91,15 @@ const hasPermissionsChanged = (oldManifest: ManifestLatestVersion, newManifest: 
   return changed
 }
 
+/**
+ * 転送先と署名検証に使う値の変更チェック
+ * 登録APIには認証がないため、これらが変わった場合は別のサービスとみなして再承認を求める
+ */
+const hasIdentityChanged = (oldManifest: ManifestLatestVersion, newManifest: ManifestLatestVersion): boolean =>
+  oldManifest.base_url !== newManifest.base_url
+  || oldManifest.public_key !== newManifest.public_key
+  || oldManifest.signature_algorithm !== newManifest.signature_algorithm
+
 export const ManifestRegisterService = async (ctx: ApplicationContext, manifest: ManifestLatestVersion) => {
   const manifestStore = ManifestStore(ctx)
   const approvalStore = ApprovalStore(ctx)
@@ -90,28 +109,25 @@ export const ManifestRegisterService = async (ctx: ApplicationContext, manifest:
   const currentApprovalStatus = existing ? await approvalStore.get(manifest.id) : null
 
   if (existing) {
-    // permissionsの変更チェック
-    const permissionsChanged = hasPermissionsChanged(existing, manifest)
+    const requiresApproval = hasPermissionsChanged(existing, manifest) || hasIdentityChanged(existing, manifest)
 
-    // 既存manifestとインデックスを削除
-    await manifestStore.remove(manifest.id)
-
-    if (permissionsChanged) {
-      // permissionsに変更がある場合: Discordコマンドを削除し、pendingにリセット
-      const { global, guild } = getCommandObject([existing])
-      await deleteDiscordCommands(ctx, global, guild)
-
-      await manifestStore.save(manifest)
+    if (requiresApproval) {
+      // permissions・公開鍵・転送先に変更がある場合: pendingにリセットし、Discordコマンドを削除
+      // 新しい内容が承認済みとして扱われる瞬間を作らないため、保存より先にpendingにする
       await approvalStore.set(manifest.id, {
         status: 'pending',
         updated_at: Date.now()
       })
+      await manifestStore.remove(manifest.id)
+      await manifestStore.save(manifest)
+      await unregisterDiscordCommands(ctx, existing)
 
       return async () => {
         // 承認後に実行
       }
     } else {
-      // permissionsに変更がない場合: 承認状態を維持
+      // 変更がない場合: 承認状態を維持
+      await manifestStore.remove(manifest.id)
       await manifestStore.save(manifest)
 
       // 承認状態が存在しない場合はapprovedとして保存（後方互換性）
@@ -145,12 +161,12 @@ export const ManifestRegisterService = async (ctx: ApplicationContext, manifest:
       }
     }
   } else {
-    // 新規登録の場合
-    await manifestStore.save(manifest)
+    // 新規登録の場合（保存より先にpendingにする）
     await approvalStore.set(manifest.id, {
       status: 'pending',
       updated_at: Date.now()
     })
+    await manifestStore.save(manifest)
 
     return async () => {
       // 承認後に実行
