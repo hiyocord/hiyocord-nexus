@@ -23,7 +23,6 @@
     "@cloudflare/vite-plugin": "1.30.0",
     "@cloudflare/workers-types": "4.20260317.1",
     "@hiyocord/tsconfig": "^0.2.0",
-    "@hiyocord/wrangler-configurer": "1.0.1",
     "@types/node": "25.5.0",
     "@vitejs/plugin-react": "6.0.1",
     "openapi-typescript": "7.13.0",

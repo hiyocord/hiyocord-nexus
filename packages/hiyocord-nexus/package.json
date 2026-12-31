@@ -1,16 +1,14 @@
 {
   "name": "@hiyocord/hiyocord-nexus",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
     "start": "vite dev",
-    "prebuild": "wrangler-configurer generate",
     "build": "vite build",
-    "predeploy": "wrangler-configurer generate",
-    "deploy": "wrangler deploy",
-    "predev-deploy": "wrangler-configurer generate",
-    "dev-deploy": "wrangler versions upload"
+    "deploy": "wrangler deploy --config dist/hiyocord_nexus/wrangler.json",
+    "dev-deploy": "wrangler versions upload --config dist/hiyocord_nexus/wrangler.json"
   },
   "dependencies": {
     "@hiyocord/discord-rest-api": "^2.2.0",

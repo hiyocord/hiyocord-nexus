@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
-import { getAlgorithm, signRequest } from '@hiyocord/hiyocord-nexus-core';
+import { type Env, getAlgorithm, signRequest, useNexusFetch } from '@hiyocord/hiyocord-nexus-core';
 import type { HonoEnv } from '../../types';
 import discordApiProxy from './discord-api-proxy';
 
@@ -96,5 +96,49 @@ describe('discord api proxy', () => {
   it('returns the status from Discord as is', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect((await call('approved', { method: 'DELETE', path: '/channels/1/messages/2' })).status).toBe(204);
+  });
+
+  it.each([
+    ['GET', undefined],
+    ['POST', '{"content":"hi"}'],
+  ])('accepts %s requests from useNexusFetch', async (method, body) => {
+    const { publicKey, privateKey } = await getAlgorithm('ed25519').generateKeyPair();
+    const nexus = new Hono<HonoEnv>();
+    discordApiProxy(nexus);
+    const manifest = {
+      id: 'target',
+      public_key: publicKey,
+      signature_algorithm: 'ed25519',
+      permissions: [{ type: 'DISCORD_BOT' }],
+    };
+    // サービスからの通信はnexusへ、nexusからの通信はDiscordのモックへ渡す
+    vi.stubGlobal('fetch', async (request: Request) =>
+      new URL(request.url).host === 'nexus.example.com'
+        ? nexus.request(request, undefined, {
+            KV: { get: async (key: string) => (key === 'manifest:target' ? manifest : null) },
+            DISCORD_BOT_TOKEN: 'token',
+          } as unknown as HonoEnv['Bindings'])
+        : fetchMock(request)
+    );
+
+    const service = new Hono<Env>().get('/', useNexusFetch, async (c) => {
+      const params = { path: { channel_id: '1' } };
+      const { response } = body
+        ? await c.var.proxy.discord.POST('/channels/{channel_id}/messages', { params, body: JSON.parse(body) })
+        : await c.var.proxy.discord.GET('/channels/{channel_id}/messages', { params });
+      return c.body(null, response.status as 200);
+    });
+    const response = await service.request('/', undefined, {
+      NEXUS_URL: 'https://nexus.example.com',
+      HIYOCORD_PRIVATE_KEY: privateKey,
+      HIYOCORD_KEY_ALGORITHM: 'ed25519',
+      HIYOCORD_MANIFEST_ID: 'target',
+    });
+
+    expect(response.status).toBe(200);
+    const request = fetchMock.mock.calls[0]![0];
+    expect(request.method).toBe(method);
+    expect(request.url).toBe('https://discord.com/api/v10/channels/1/messages');
+    expect(await request.text()).toBe(body ?? '');
   });
 });
