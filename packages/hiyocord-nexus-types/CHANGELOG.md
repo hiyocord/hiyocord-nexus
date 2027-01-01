@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-types
 
+## 0.5.5
+
+### Patch Changes
+
+- [#222](https://github.com/hiyocord/hiyocord-nexus/pull/222) [`bf934fe`](https://github.com/hiyocord/hiyocord-nexus/commit/bf934fe9f2215e1d50c9945b780669c06b430fe5) Thanks [@kurages](https://github.com/kurages)! - 管理画面からサービスを追加できるようにする
+
 ## 0.5.4
 
 ### Patch Changes

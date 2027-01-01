@@ -1,5 +1,15 @@
 # @hiyocord/hiyocord-nexus-core
 
+## 0.8.7
+
+### Patch Changes
+
+- [#220](https://github.com/hiyocord/hiyocord-nexus/pull/220) [`10bff74`](https://github.com/hiyocord/hiyocord-nexus/commit/10bff740af6b4d83e313333c7bce90234299660d) Thanks [@kurages](https://github.com/kurages)! - `createManifest` が、`guildIds` を指定していないコマンドを捨てていた問題を修正。全サーバー用のコマンドとして扱う
+
+- [#219](https://github.com/hiyocord/hiyocord-nexus/pull/219) [`a6ac620`](https://github.com/hiyocord/hiyocord-nexus/commit/a6ac6208987ff638b7d01dcfb1aa4db0a1f6e50f) Thanks [@kurages](https://github.com/kurages)! - `createManifest` が、optionの `choices`、`min_value`、`max_value`、`channel_types`、翻訳文、サブコマンドの中身を捨てていた問題を修正
+- Updated dependencies [[`bf934fe`](https://github.com/hiyocord/hiyocord-nexus/commit/bf934fe9f2215e1d50c9945b780669c06b430fe5)]:
+  - @hiyocord/hiyocord-nexus-types@0.5.5
+
 ## 0.8.6
 
 ### Patch Changes

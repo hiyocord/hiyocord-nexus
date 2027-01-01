@@ -1,5 +1,19 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.4.0
+
+### Minor Changes
+
+- [#222](https://github.com/hiyocord/hiyocord-nexus/pull/222) [`bf934fe`](https://github.com/hiyocord/hiyocord-nexus/commit/bf934fe9f2215e1d50c9945b780669c06b430fe5) Thanks [@kurages](https://github.com/kurages)! - 管理画面からサービスを追加できるようにする
+
+- [#223](https://github.com/hiyocord/hiyocord-nexus/pull/223) [`87dbc45`](https://github.com/hiyocord/hiyocord-nexus/commit/87dbc454448f4530bb3c68bb1025c65ceaca89b1) Thanks [@kurages](https://github.com/kurages)! - updaterが追加したサービスに、service bindingで操作を送る
+
+### Patch Changes
+
+- Updated dependencies [[`bf934fe`](https://github.com/hiyocord/hiyocord-nexus/commit/bf934fe9f2215e1d50c9945b780669c06b430fe5), [`10bff74`](https://github.com/hiyocord/hiyocord-nexus/commit/10bff740af6b4d83e313333c7bce90234299660d), [`a6ac620`](https://github.com/hiyocord/hiyocord-nexus/commit/a6ac6208987ff638b7d01dcfb1aa4db0a1f6e50f)]:
+  - @hiyocord/hiyocord-nexus-types@0.5.5
+  - @hiyocord/hiyocord-nexus-core@0.8.7
+
 ## 0.3.0
 
 ### Minor Changes
