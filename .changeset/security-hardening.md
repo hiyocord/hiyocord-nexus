@@ -1,6 +1,5 @@
 ---
 "@hiyocord/hiyocord-nexus": patch
-"hiyocord-nexus-web": patch
 ---
 
 セキュリティ修正をまとめて行った。
