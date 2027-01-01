@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { HonoEnv } from "../../types";
-import { verifyKey } from "discord-interactions";
+import { InteractionResponseType, InteractionType, verifyKey } from "discord-interactions";
 import { createMiddleware } from "hono/factory";
 import { InteractionTransferService } from "../../usecase/interaction";
 import { createApplicationContext } from "../../application-context";
@@ -22,8 +22,13 @@ const verify = createMiddleware<HonoEnv>(async (c, next) => {
 
 export default (app: Hono<HonoEnv>) => {
   app.post("/interactions", verify, async c => {
+    const interaction = await c.req.json()
+    // DiscordがInteractions Endpoint URLを保存するときの疎通確認。応答しないとURLを保存できない
+    if (interaction.type === InteractionType.PING) {
+      return c.json({ type: InteractionResponseType.PONG })
+    }
     const ctx = createApplicationContext(c)
-    return c.json(await InteractionTransferService(ctx, await cloneRawRequest(c.req), await c.req.json()))
+    return c.json(await InteractionTransferService(ctx, await cloneRawRequest(c.req), interaction))
   })
 }
 
