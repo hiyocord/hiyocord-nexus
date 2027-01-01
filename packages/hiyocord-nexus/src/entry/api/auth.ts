@@ -1,5 +1,6 @@
 import { Hono } from "hono"
 import { sign } from "hono/jwt"
+import { setCookie, getCookie, deleteCookie } from "hono/cookie"
 import { HonoEnv } from "../../types"
 import { requireAuth } from "../../middlewares/auth"
 import { getClient } from "@hiyocord/discord-rest-api"
@@ -7,25 +8,29 @@ import { getClient } from "@hiyocord/discord-rest-api"
 export default (app: Hono<HonoEnv>) => {
   // Web API: Discord OAuth2認証画面にリダイレクト
   app.get("/api/auth/discord/authorize", async (c) => {
-    const origin = c.req.query("origin")
+    // redirect_uriは信頼できる自サイトのoriginから組み立てる。
+    // クライアント指定のoriginをそのまま使うと、任意のredirect_uriを注入できてしまうため使わない
+    const url = new URL(c.req.url)
+    const redirectUri = `${url.origin}/callback`
+    // localhostのhttp開発環境ではSecureを外す(https本番ではSecureにする)
+    const secure = url.protocol === "https:"
 
-    if (!origin) {
-      return c.json({ error: "origin parameter is required" }, 400)
-    }
+    // CSRF対策のstate。Discordからのコールバックで照合する
+    const state = crypto.randomUUID()
+    setCookie(c, "oauth_state", state, {
+      httpOnly: true,
+      secure,
+      sameSite: "Lax",
+      path: "/",
+      maxAge: 600,
+    })
 
-    // オリジンのバリデーション（必要に応じてホワイトリストを実装）
-    try {
-      new URL(origin)
-    } catch {
-      return c.json({ error: "Invalid origin" }, 400)
-    }
-
-    const redirectUri = `${origin}/callback`
     const discordAuthUrl = new URL("https://discord.com/api/oauth2/authorize")
     discordAuthUrl.searchParams.set("client_id", c.env.DISCORD_APPLICATION_ID)
     discordAuthUrl.searchParams.set("redirect_uri", redirectUri)
     discordAuthUrl.searchParams.set("response_type", "code")
     discordAuthUrl.searchParams.set("scope", "identify")
+    discordAuthUrl.searchParams.set("state", state)
 
     return c.redirect(discordAuthUrl.toString(), 302)
   })
@@ -33,11 +38,23 @@ export default (app: Hono<HonoEnv>) => {
   // Web API: Discord OAuth2トークン交換
   app.post("/api/auth/discord", async (c) => {
     try {
-      const { code, redirect_uri } = await c.req.json<{ code: string; redirect_uri: string }>()
+      const { code, state } = await c.req.json<{ code: string; state?: string }>()
 
-      if (!code || !redirect_uri) {
-        return c.json({ error: "code and redirect_uri are required" }, 400)
+      if (!code) {
+        return c.json({ error: "code is required" }, 400)
       }
+
+      // stateの照合(CSRF対策)。cookieは一度で使い切る
+      const expectedState = getCookie(c, "oauth_state")
+      deleteCookie(c, "oauth_state", { path: "/" })
+      if (!state || !expectedState || state !== expectedState) {
+        return c.json({ error: "Invalid state" }, 400)
+      }
+
+      // redirect_uriは自サイトのoriginから組み立てる(クライアント指定値は信頼しない)
+      const url = new URL(c.req.url)
+      const redirectUri = `${url.origin}/callback`
+      const secure = url.protocol === "https:"
 
       // Discord OAuth2トークン取得
       const tokenResponse = await fetch('https://discord.com/api/v10/oauth2/token', {
@@ -50,7 +67,7 @@ export default (app: Hono<HonoEnv>) => {
           client_secret: c.env.DISCORD_CLIENT_SECRET,
           grant_type: 'authorization_code',
           code,
-          redirect_uri,
+          redirect_uri: redirectUri,
         }),
       })
 
@@ -81,7 +98,13 @@ export default (app: Hono<HonoEnv>) => {
       )
 
       // HttpOnly Cookieとして設定
-      c.header('Set-Cookie', `nexus_token=${token}; HttpOnly; SameSite=Strict; Max-Age=604800; Path=/`)
+      setCookie(c, "nexus_token", token, {
+        httpOnly: true,
+        secure,
+        sameSite: "Strict",
+        path: "/",
+        maxAge: 604800,
+      })
 
       return c.json({
         user: {
@@ -110,7 +133,8 @@ export default (app: Hono<HonoEnv>) => {
   // Web API: ログアウト
   app.post("/api/auth/logout", async (c) => {
     // Cookieを削除
-    c.header('Set-Cookie', 'nexus_token=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/')
+    const secure = new URL(c.req.url).protocol === "https:"
+    deleteCookie(c, "nexus_token", { path: "/", secure, sameSite: "Strict" })
     return c.json({}, 200)
   })
 }

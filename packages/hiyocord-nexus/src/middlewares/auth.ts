@@ -12,6 +12,10 @@ export const requireAuth = createMiddleware<HonoEnv>(async (c, next) => {
 
   try {
     const payload = await verify(token, c.env.JWT_SECRET, "HS256") as { user_id: string; exp: number }
+    // 許可ユーザーから外れた利用者の既存トークンを即時失効させる(発行済みJWTの最長7日間の有効化を防ぐ)
+    if (!c.env.LOGIN_ALLOW_USER.split(',').includes(payload.user_id)) {
+      return c.json({ error: 'Unauthorized' }, 401)
+    }
     c.set('user', payload)
     return await next()
   } catch (err) {

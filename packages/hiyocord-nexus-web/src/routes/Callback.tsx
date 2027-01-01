@@ -9,6 +9,7 @@ export function Callback() {
 
   useEffect(() => {
     const code = searchParams.get('code');
+    const state = searchParams.get('state');
 
     if (!code) {
       setError('認証コードが見つかりません');
@@ -26,7 +27,7 @@ export function Callback() {
           credentials: 'include',
           body: JSON.stringify({
             code,
-            redirect_uri: `${window.location.origin}/callback`,
+            state,
           }),
         });
 
