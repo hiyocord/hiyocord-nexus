@@ -84,7 +84,9 @@ export default (app: Hono<HonoEnv>) => {
       // KVにキャッシュされた古い内容が読まれないように、依頼ごとに異なるキーを使う
       const key = `${REQUEST_PREFIX}${source.id}:${crypto.randomUUID()}`;
       const inputs = Object.fromEntries(preview.inputs.flatMap(({ name }) => (values[name] ? [[name, values[name]]] : [])));
-      await c.env.KV.put(key, JSON.stringify({ source, values: inputs, domain }), SECRET_OPTIONS);
+      // 画面に表示したバージョンを固定して導入する。updaterが別のバージョン(最新など)を入れて、
+      // 同意した権限と実体がずれるのを防ぐ。更新時はupdater側で最新を解決する(ここでは固定しない)
+      await c.env.KV.put(key, JSON.stringify({ source, values: inputs, domain, version: preview.version }), SECRET_OPTIONS);
       await c.env.UPDATER.notify(key);
       return c.json({ id: source.id, requested_at }, 202);
     } catch (e) {
