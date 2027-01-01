@@ -24,6 +24,10 @@ export default defineConfig({
   plugins: [
     dts({
       tsconfigPath: resolve(__dirname, 'tsconfig.node.json'),
+      // 既定では型エラーがあってもビルドが成功する
+      afterDiagnostic: (diagnostics) => {
+        if (diagnostics.length) throw new Error(`型エラーが${diagnostics.length}件あります`);
+      },
     }),
   ],
 })

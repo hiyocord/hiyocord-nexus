@@ -40,14 +40,15 @@ export function createManifest(
     (it.options ?? null) as NonNullable<ManifestLatestVersion["application_commands"]["global"][number]["options"]> | null;
 
   // Convert handlers to Nexus command definitions
-  const globalCommands = handlers.filter(it => it.guildIds?.length == 0).map(it => {
+  // サーバーの指定がなければ、全サーバー用のコマンドにする
+  const globalCommands = handlers.filter(it => !it.guildIds?.length).map(it => {
     return {
       name: it.name,
       description: it.description,
       options: getOptions(it)
     } satisfies ManifestLatestVersion["application_commands"]["global"][number]
   });
-  const guildCommands = handlers.filter(it => it.guildIds?.length??0 > 0).map(
+  const guildCommands = handlers.filter(it => it.guildIds?.length).map(
     it => {
       return {
         name: it.name,

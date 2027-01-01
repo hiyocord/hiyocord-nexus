@@ -101,7 +101,8 @@ export default (app: Hono<HonoEnv>) => {
   app.get("/api/auth/me", requireAuth, async (c) => {
       return c.json({
         user: {
-          id: c.var.user.user_id,
+          // requireAuthが必ず設定する
+          id: c.var.user!.user_id,
         },
       }, 200)
   })

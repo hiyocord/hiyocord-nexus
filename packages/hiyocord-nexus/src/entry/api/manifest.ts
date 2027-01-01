@@ -41,7 +41,7 @@ export default (app: Hono<HonoEnv>) => {
     id: z.string(),
     name: z.string(),
     version: z.string(),
-    description: z.string().optional(),
+    description: z.string().exactOptional(),
     base_url: z.string(),
     application_commands: z.object({
       global: z.any(),
