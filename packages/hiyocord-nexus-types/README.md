@@ -1,4 +1,4 @@
 # hiyocord Nexus types
 
-Nexusとやり取りするためのI/F定義やオブジェクトビルダーなど。
+Nexusとの通信に使う型定義やオブジェクトビルダーなど。
 

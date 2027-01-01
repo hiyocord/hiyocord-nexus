@@ -3,7 +3,7 @@ import { useFetch } from '../hooks/use-fetch';
 import { type AutoUpdateStatus, describeStatus } from '../lib/auto-update';
 import './AutoUpdate.css';
 
-/** managerで配置していないnexusにはupdaterがないので、何も表示しない */
+/** updaterがないnexusでは、何も表示しない */
 export function AutoUpdate() {
   const [statuses, setStatuses] = useState<AutoUpdateStatus[]>([]);
   const client = useFetch();

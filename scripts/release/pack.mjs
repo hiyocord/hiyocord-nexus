@@ -22,7 +22,7 @@ const configPath = join(deployDir, readJson(join(deployDir, "config.json")).conf
 const config = readJson(configPath);
 const workerDir = dirname(configPath);
 
-// 配布先に依存する値や、release.jsonで表現できない設定が混ざっていたら止める
+// 配布先に依存する値や、release.jsonで表現できない設定が含まれている場合は中止する
 const problems = [];
 if (!version) problems.push("package.json has no version");
 if (healthPath && !config.version_metadata) problems.push("healthPath requires version_metadata");
@@ -59,7 +59,7 @@ try {
     });
   }
 
-  // 同じ入力から同じファイルができるように、順序と属性を固定する
+  // 同じ入力から常に同じファイルが生成されるように、順序と属性を固定する
   const tar = execFileSync(
     "tar",
     ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--mode=u=rwX,go=rX", "--format=ustar",
@@ -72,7 +72,7 @@ try {
     schema_version: 1,
     id: config.name,
     version,
-    // updaterが、新しい版が動いていることを確かめるURL
+    // updaterが、新しいバージョンの動作を確認するためのパス
     ...(healthPath && { health_path: healthPath }),
     commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     worker: {

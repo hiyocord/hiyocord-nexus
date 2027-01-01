@@ -1,6 +1,6 @@
 export interface AutoUpdateStatus {
   name: string;
-  /** 最後に実行が終わった日時(ミリ秒) */
+  /** 最後に実行が完了した日時(ミリ秒) */
   at: number;
   ok: boolean;
   version?: string;
@@ -17,10 +17,10 @@ export function describeStatus({ at, ok, version, reason, error }: AutoUpdateSta
   const elapsed = Math.max(0, now - at);
   const ago = elapsed < HOUR ? '1時間以内' : elapsed < DAY ? `${Math.floor(elapsed / HOUR)}時間前` : `${Math.floor(elapsed / DAY)}日前`;
   if (elapsed >= STOPPED_AFTER) {
-    return { level: 'warning', text: `自動更新が止まっています(最後の確認: ${ago})。managerの「直す」で入れ直してください。` };
+    return { level: 'warning', text: `自動更新が停止しています(最後の確認: ${ago})。installerの「自動更新を復旧する」を実行してください。` };
   }
   if (!ok) {
-    return { level: 'warning', text: `前回の更新に失敗しました(${ago})。次の確認でやり直します。${error ?? ''}` };
+    return { level: 'warning', text: `前回の更新に失敗しました(${ago})。次回の定期実行時に再試行します。${error ?? ''}` };
   }
   return { level: 'ok', text: `正常(${[version, reason, `確認: ${ago}`].filter(Boolean).join('、')})` };
 }

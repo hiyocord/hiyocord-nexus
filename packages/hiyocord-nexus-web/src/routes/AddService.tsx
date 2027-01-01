@@ -52,7 +52,7 @@ export function AddService() {
       const query = { since: data.requested_at };
       for (const end = Date.now() + TIMEOUT_MS; Date.now() < end; ) {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-        // 一時的に失敗しても、追加は進んでいるので待ち続ける
+        // 結果の取得に一時的に失敗しても、追加の処理は続いているため待機を続ける
         const { data: status } = await client
           .GET('/api/services/installs/{id}', { params: { path: { id: data.id }, query } })
           .catch(() => ({ data: undefined }));
@@ -63,7 +63,7 @@ export function AddService() {
         return setError(`追加できませんでした: ${error ?? '理由は不明です'}`);
       }
       setState({ step: 'confirm', preview });
-      setError('10分たっても終わりませんでした。サービス一覧に出ているか確認してください。');
+      setError('10分以内に完了しませんでした。サービス一覧に表示されているか確認してください。');
     });
 
   return (
@@ -73,7 +73,7 @@ export function AddService() {
 
       {state.step === 'input' && (
         <form onSubmit={check}>
-          <label htmlFor="repository">GitHubのリポジトリ</label>
+          <label htmlFor="repository">GitHubリポジトリのURL</label>
           <input
             id="repository"
             type="url"
@@ -91,7 +91,7 @@ export function AddService() {
         <form onSubmit={install(state.preview)} autoComplete="off">
           <Summary preview={state.preview} />
           <p className="add-service-warning">
-            ⚠️ サービスは開発者のコードで動き、更新も自動で入ります。hiyocordは内容を審査していません。開発者を信頼できる場合だけ追加してください。
+            ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
           </p>
           {state.preview.inputs.map(({ name, label, help, secret, required }) => (
             <div key={name}>
@@ -116,12 +116,12 @@ export function AddService() {
       )}
 
       {state.step === 'installing' && (
-        <p role="status">「{state.preview.name}」を追加しています。数分かかることがあります。この画面を閉じても、追加は続きます。</p>
+        <p role="status">「{state.preview.name}」を追加しています。数分かかることがあります。この画面を閉じても、処理は継続されます。</p>
       )}
 
       {state.step === 'done' && (
         <>
-          <p role="status">「{state.preview.name}」を追加しました。内容を確かめて承認すると、使えるようになります。</p>
+          <p role="status">「{state.preview.name}」を追加しました。内容を確認して承認すると、利用できるようになります。</p>
           <Link className="add-service-link" to={`/manifests/${state.manifestId}`}>承認する</Link>
         </>
       )}
@@ -148,7 +148,7 @@ function Summary({ preview: { name, description, repository, version, permission
         <ul>
           {permissions.map((it, i) =>
             it.type === 'DISCORD_BOT' ? (
-              <li key={i}><strong>Botができるすべての操作</strong></li>
+              <li key={i}><strong>Botが実行できるすべての操作</strong></li>
             ) : (
               Object.entries(it.scopes).map(([path, methods]) => <li key={`${i}${path}`}><code>{methods.join(', ')} {path}</code></li>)
             )

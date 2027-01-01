@@ -489,7 +489,7 @@ components:
           description: "Cloudflare Worker version ID that handled the request"
         version:
           type: string
-          description: "Release version set by the manager or updater"
+          description: "Release version set by the updater"
       required:
         - ok
 

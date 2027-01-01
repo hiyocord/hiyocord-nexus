@@ -76,7 +76,7 @@ jobs:
         with:
           path: packages/**/dist
           key: dist-${{ github.sha }}
-      # KVのIDを省くと、既存のKVを確認できなかったときに新しいKVが作られるため明示する
+      # KVのIDを省くと、既存のKVを確認できなかったときに新しいKVが作成されるため、明示する
       - name: set environment
         run: |
           config=packages/hiyocord-nexus/dist/hiyocord_nexus/wrangler.json

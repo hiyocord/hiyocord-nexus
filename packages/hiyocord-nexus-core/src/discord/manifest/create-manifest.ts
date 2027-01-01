@@ -34,8 +34,8 @@ export function createManifest(
   // Get all ApplicationCommand handlers from registry
   const handlers: (ApplicationCommandHandler | DeferredApplicationCommandHandler)[] = registry.get(InteractionType.ApplicationCommand);
 
-  // 項目を選んで写すと、choicesやサブコマンドの中身などが漏れるため、そのまま渡す。
-  // 翻訳文の値がnullになり得るかだけ型が違うが、Discordはどちらも受け付ける
+  // 項目を選んでコピーすると、choicesやサブコマンドの内容などが欠落するため、そのまま渡す。
+  // 翻訳文の値がnullになり得るかという点だけ型が異なるが、Discordはどちらも受け付ける
   const getOptions = (it: ApplicationCommandHandler | DeferredApplicationCommandHandler) =>
     (it.options ?? null) as NonNullable<ManifestLatestVersion["application_commands"]["global"][number]["options"]> | null;
 
