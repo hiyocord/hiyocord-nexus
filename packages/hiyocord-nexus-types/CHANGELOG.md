@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-types
 
+## 0.12.0
+
+### Minor Changes
+
+- [#245](https://github.com/hiyocord/hiyocord-nexus/pull/245) [`ed4c16b`](https://github.com/hiyocord/hiyocord-nexus/commit/ed4c16b9b8d53876ccfdbe838bc2e3175a163c74) Thanks [@kurages](https://github.com/kurages)! - サービスを追加するときと、追加した後に、独自ドメインを割り当てられるようにする
+
 ## 0.11.0
 
 ### Minor Changes

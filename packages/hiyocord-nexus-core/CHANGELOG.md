@@ -1,5 +1,12 @@
 # @hiyocord/hiyocord-nexus-core
 
+## 0.9.5
+
+### Patch Changes
+
+- Updated dependencies [[`ed4c16b`](https://github.com/hiyocord/hiyocord-nexus/commit/ed4c16b9b8d53876ccfdbe838bc2e3175a163c74)]:
+  - @hiyocord/hiyocord-nexus-types@0.12.0
+
 ## 0.9.4
 
 ### Patch Changes
