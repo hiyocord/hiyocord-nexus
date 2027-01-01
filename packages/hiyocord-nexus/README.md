@@ -12,29 +12,29 @@ KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiy
 
 ## 成果物の配布
 
-[release](../../.github/workflows/release.yaml)ワークフローを手動で実行すると、`package.json` の版で `hiyocord-nexus@<版>` のGitHub Releaseを作る。
+[release](../../.github/workflows/release.yaml)ワークフローを手動で実行すると、`package.json` のバージョンで `hiyocord-nexus@<バージョン>` のGitHub Releaseを作成する。
 
 | ファイル | 内容 |
 |---|---|
 | `bundle.tar.gz` | `worker/`(Workerのコード)と `assets/`(管理画面) |
-| `release.json` | 版、Workerの設定、`bundle.tar.gz` のSHA-256 |
+| `release.json` | バージョン、Workerの設定、`bundle.tar.gz` のSHA-256 |
 
-同時に `hiyocord-nexus-stable` のReleaseへ `release.json` を置く。利用者のupdaterはこれを見て、新しい版があるか判断する。
+同時に、`hiyocord-nexus-stable` のReleaseの `release.json` を更新する。利用者のupdaterは、配布中のReleaseを参照して新しいバージョンの有無を判定する。
 
-updaterは、新しい版に切り替える前に `/.well-known/nexus-health` を呼び、必要な設定が揃っていることと、応答した版を確かめる。
+updaterは、新しいバージョンに切り替える前に `/.well-known/nexus-health` にアクセスし、必要な設定が揃っていることと、応答したバージョンを確認する。
 
 ## サービスの追加
 
-管理画面の「サービスを追加」では、GitHubのリポジトリのURLを入力する。nexusは内容を見せて、利用者が決めたらKVに依頼を置き、updaterに知らせる。**nexusはCloudflareを操作する権限を持たない。** managerで配置したnexusでだけ使える。
+管理画面の「サービスを追加」で、GitHubリポジトリのURLを入力する。利用者が表示された内容を確認して追加を実行すると、nexusはKVに依頼を書き込み、updaterに通知する。**nexusはCloudflareを操作する権限を持たない。** この機能は、updaterが接続されたnexusでのみ利用できる。
 
 サービスの開発者は、次の2つを用意する。
 
-- リポジトリの直下に `hiyocord-service.json` を置く
+- リポジトリの直下の `hiyocord-service.json`
 
   ```json
   { "schema_version": 1, "id": "weather", "channel": "weather-stable" }
   ```
 
-- `channel` のReleaseに、nexusと同じ形式の `release.json` を置く。次の項目を加える
-  - `manifest`: nexusに登録するマニフェスト。`id`、`base_url`、`public_key`、`signature_algorithm` は配置するときに決まる
-  - `inputs`: 利用者に入力してもらう値。`name`(Secretの名前)、`label`、`help`、`secret`、`required`
+- `channel` に指定したReleaseの `release.json`。形式はnexusのものと同じで、次の項目を追加する
+  - `manifest`: nexusに登録するマニフェスト。`id`、`base_url`、`public_key`、`signature_algorithm` はデプロイ時に設定される
+  - `inputs`: 利用者に入力を求める値。`name`(Secretの名前)、`label`、`help`、`secret`、`required`

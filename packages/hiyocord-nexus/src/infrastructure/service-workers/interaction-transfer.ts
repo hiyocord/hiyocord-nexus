@@ -33,7 +33,7 @@ export const InteractionTransfer = (ctx: ApplicationContext) => {
       }
     )
 
-    // 同じアカウントのサービスには、公開URLを通さずに送る
+    // 同じアカウントのサービスには、公開URLを経由せずに送信する
     const service = ctx.getServiceBinding?.(manifest.id);
     const response = await (service ? service.fetch(transferRequest) : fetch(transferRequest))
     if (response.ok) {

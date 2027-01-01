@@ -1,13 +1,13 @@
 import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
 import { z } from 'zod';
 
-/** サービスのリポジトリに置く、取得元の説明 */
+/** サービスのリポジトリに含める、取得元の定義ファイル */
 const DESCRIPTOR = 'hiyocord-service.json';
 
 const descriptorSchema = z.object({
   schema_version: z.literal(1),
   id: z.string().regex(/^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/),
-  // 配布中の版を示すReleaseのタグ
+  // 配布中のバージョンを示すReleaseのタグ
   channel: z.string().regex(/^[\w.@-]+$/),
 });
 
@@ -40,7 +40,7 @@ const releaseSchema = z.object({
 /** updaterに渡す取得元。repositoryは「所有者/名前」 */
 export type ServiceSource = { id: string; repository: string };
 
-/** 利用者に見せる失敗の理由 */
+/** 利用者に表示するエラー */
 export class ServiceSourceError extends Error {}
 
 const getJson = async (url: string): Promise<unknown> => {
@@ -52,7 +52,7 @@ const getJson = async (url: string): Promise<unknown> => {
 };
 
 /**
- * GitHubのリポジトリから、サービスの取得元と内容を調べる。
+ * GitHubのリポジトリから、サービスの取得元と内容を取得する。
  */
 export const findService = async (repository: string): Promise<{ source: ServiceSource; preview: ServicePreview }> => {
   const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(repository.trim());

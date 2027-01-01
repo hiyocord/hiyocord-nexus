@@ -9,7 +9,7 @@ export type ApplicationContext = {
   getNexusPrivateKey: () => string;
   getNexusPublicKey: () => string;
   getNexusSignatureAlgorithm: () => string;
-  /** updaterが追加したサービスなら、service bindingを返す */
+  /** updaterが追加したサービスの場合は、service bindingを返す */
   getServiceBinding?: (manifestId: string) => ServiceBinding | undefined;
   discord: {
     getApplicationId: () => string;
@@ -25,7 +25,7 @@ export const createApplicationContext = (ctx: Context<HonoEnv>): ApplicationCont
     getNexusPrivateKey: () => ctx.env.NEXUS_PRIVATE_KEY,
     getNexusPublicKey: () => ctx.env.NEXUS_PUBLIC_KEY,
     getNexusSignatureAlgorithm: () => ctx.env.NEXUS_SIGNATURE_ALGORITHM || 'ed25519',
-    // updaterは、Workerの名前(マニフェストのID)からbindingの名前を決める
+    // updaterは、Workerの名前(マニフェストのID)を基にbindingの名前を決める
     getServiceBinding: (id) =>
       (ctx.env as unknown as Record<string, ServiceBinding | undefined>)[`SERVICE_${id.toUpperCase().replaceAll('-', '_')}`],
     discord: {

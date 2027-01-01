@@ -6,7 +6,7 @@ const PREFIX = "updater:status:";
 
 /**
  * GET /api/auto-update
- * 利用者のCloudflareに置かれたupdaterが、KVに書いた最後の結果を返す。updaterがなければ空になる
+ * 利用者のCloudflareアカウントで動作するupdaterが、KVに記録した最新の更新結果を返す。updaterがなければ空の配列を返す
  */
 export default (app: Hono<HonoEnv>) => {
   app.get("/api/auto-update", requireAuth, async (c) => {

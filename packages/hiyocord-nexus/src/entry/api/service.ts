@@ -19,11 +19,11 @@ const fail = (c: Context, e: unknown) => {
 };
 
 /**
- * サービスの追加。nexusはCloudflareを操作する権限を持たず、KVに依頼を置いてupdaterに任せる
+ * サービスの追加。nexusはCloudflareを操作する権限を持たず、KVに依頼を書き込んでupdaterに処理を任せる
  */
 export default (app: Hono<HonoEnv>) => {
   app.get("/api/services/preview", requireAuth, async (c) => {
-    if (!c.env.UPDATER) return c.json({ error: "managerで配置したnexusでだけ、サービスを追加できます" }, 409);
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、サービスを追加できません" }, 409);
     try {
       return c.json((await findService(c.req.query("repository") ?? "")).preview, 200);
     } catch (e) {
@@ -32,7 +32,7 @@ export default (app: Hono<HonoEnv>) => {
   });
 
   app.post("/api/services", requireAuth, sValidator("json", requestSchema), async (c) => {
-    if (!c.env.UPDATER) return c.json({ error: "managerで配置したnexusでだけ、サービスを追加できます" }, 409);
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、サービスを追加できません" }, 409);
     const { repository, values } = c.req.valid("json");
     try {
       const { source, preview } = await findService(repository);
@@ -40,7 +40,7 @@ export default (app: Hono<HonoEnv>) => {
       if (missing.length) throw new ServiceSourceError(`入力が足りません: ${missing.join("、")}`);
 
       const requested_at = Date.now();
-      // 毎回違うキーにして、KVに残る古い内容を読まれないようにする。1日で消し、秘密の値が残り続けないようにする
+      // KVにキャッシュされた古い内容が読まれないように、依頼ごとに異なるキーを使う。シークレットが残り続けないように、1日で失効させる
       const key = `${REQUEST_PREFIX}${source.id}:${crypto.randomUUID()}`;
       const inputs = Object.fromEntries(preview.inputs.flatMap(({ name }) => (values[name] ? [[name, values[name]]] : [])));
       await c.env.KV.put(key, JSON.stringify({ source, values: inputs }), { expirationTtl: 24 * 60 * 60 });
@@ -51,7 +51,7 @@ export default (app: Hono<HonoEnv>) => {
     }
   });
 
-  /** 追加の結果。まだ終わっていなければnullを返す */
+  /** 追加の結果。完了していなければnullを返す */
   app.get("/api/services/installs/:id", requireAuth, async (c) => {
     const since = Number(c.req.query("since")) || 0;
     const result = await c.env.KV.get<{ at: number; ok: boolean; name?: string; error?: string }>(`${RESULT_PREFIX}${c.req.param("id")}`, "json");

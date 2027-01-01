@@ -4,7 +4,7 @@ import { Hono } from "hono";
 export type HonoEnv = {
   Bindings: {
     KV: KVNamespace;
-    /** managerで配置したときだけある。KVに置いた依頼を始めさせる */
+    /** updaterが接続されている場合にだけ存在する。KVに書き込んだ依頼の処理を開始させる */
     UPDATER?: { notify(key: string): Promise<unknown> };
     CF_VERSION_METADATA?: WorkerVersionMetadata;
     DISCORD_APPLICATION_ID: string;

@@ -33,7 +33,7 @@ jobs:
           path: release
           if-no-files-found: error
 
-  # Releaseへの書き込み権限を依存パッケージのコードに渡さないため、npm installをしないジョブに分ける
+  # Releaseへの書き込み権限を依存パッケージのコードに渡さないため、npm installを実行しないジョブに分ける
   publish:
     needs: pack
     runs-on: ubuntu-latest
@@ -51,11 +51,11 @@ jobs:
           tag=$(jq -r '"\(.id)@\(.version)"' release/release.json)
           gh release create "$tag" release/* --title "$tag" --target "$GITHUB_SHA" --generate-notes --latest=false
 
-          # updaterは、このReleaseを見て新しい版があるか判断する
+          # updaterは、このReleaseを参照して新しいバージョンの有無を判定する
           stable="$(jq -r .id release/release.json)-stable"
           gh release view "$stable" > /dev/null 2>&1 ||
             gh release create "$stable" --title "$stable" --target "$GITHUB_SHA" --latest=false \
-              --notes "自動更新で配布中の版を示す。releaseワークフローが更新する"
+              --notes "自動更新で配布中のバージョンを示す。releaseワークフローが更新する"
           gh release upload "$stable" release/release.json --clobber
         env:
           GH_TOKEN: ${{ github.token }}

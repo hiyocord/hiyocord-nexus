@@ -18,7 +18,7 @@ describe('describeStatus', () => {
 
   it('warns when the updater has stopped, whatever the last result was', () => {
     for (const ok of [true, false]) {
-      expect(describeStatus({ ...status, ok }, 72 * HOUR).text).toContain('止まっています(最後の確認: 3日前)');
+      expect(describeStatus({ ...status, ok }, 72 * HOUR).text).toContain('停止しています(最後の確認: 3日前)');
     }
     expect(describeStatus(status, 71 * HOUR).level).toBe('ok');
   });

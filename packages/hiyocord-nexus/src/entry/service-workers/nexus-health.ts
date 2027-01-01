@@ -14,11 +14,11 @@ const REQUIRED = [
 
 /**
  * GET /.well-known/nexus-health
- * 更新したWorkerが動くかをupdaterが確かめる。別の版が応答したと分かるように、自分の版のIDを返す
+ * updaterが、更新したWorkerの動作確認に使う。どのバージョンが応答したかを判別できるように、自身のバージョンIDを返す
  */
 export default (app: Hono<HonoEnv>) => {
   app.get("/.well-known/nexus-health", (c) => {
-    // 誰でも見られるので、足りない設定の名前は返さない
+    // 認証なしでアクセスできるため、不足している設定の名前は返さない
     const ok = REQUIRED.every((name) => c.env[name]);
     const { id, tag } = c.env.CF_VERSION_METADATA ?? {};
     return c.json({ ok, version_id: id, version: tag }, ok ? 200 : 503, { "Cache-Control": "no-store" });
