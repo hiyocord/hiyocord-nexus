@@ -1,5 +1,19 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.11.1
+
+### Patch Changes
+
+- [#249](https://github.com/hiyocord/hiyocord-nexus/pull/249) [`8d8dc68`](https://github.com/hiyocord/hiyocord-nexus/commit/8d8dc6882c5b0861300f351d5fb9415bb9d0e0c5) Thanks [@kurages](https://github.com/kurages)! - サービス追加の依頼に、画面に表示したバージョンを含めるようにした。updaterはこのバージョンを固定して導入するため、同意した権限と実際に導入される実体が一致する。更新時はupdater側で最新を解決するため、権限が増えなければ新しいバージョンが自動で反映される動作は変わらない。
+
+- [#247](https://github.com/hiyocord/hiyocord-nexus/pull/247) [`ee30eff`](https://github.com/hiyocord/hiyocord-nexus/commit/ee30eff197561357af5f16f8d18d6fdd19cd4e3a) Thanks [@kurages](https://github.com/kurages)! - セキュリティ修正をまとめて行った。
+  
+  - マニフェストのコマンド名・custom_idの所有権を保護し、別サービスの横取りを拒否する。
+  - Discord APIプロキシの転送先を`discord.com/api/v10`配下に固定する。
+  - OAuthログインのredirect_uriをサーバー側で組み立て、stateを追加し、Cookieはhttps時のみSecureにする。
+  - 許可ユーザーから外れた利用者の既存JWTを即時失効させる。
+  - クリックジャッキング対策のセキュリティヘッダーを付与する。
+
 ## 0.11.0
 
 ### Minor Changes
