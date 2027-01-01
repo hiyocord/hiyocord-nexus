@@ -167,16 +167,12 @@ paths:
               properties:
                 repository:
                   type: string
-                public_key:
-                  type: string
-                  description: "Key shown in the preview"
                 values:
                   type: object
                   additionalProperties:
                     type: string
               required:
                 - repository
-                - public_key
                 - values
       responses:
         '202':
@@ -419,9 +415,6 @@ components:
           type: string
         version:
           type: string
-        public_key:
-          type: string
-          description: "Key that verifies the releases"
         name:
           type: string
         description:
@@ -456,7 +449,6 @@ components:
         - id
         - repository
         - version
-        - public_key
         - name
         - description
         - permissions

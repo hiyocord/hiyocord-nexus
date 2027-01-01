@@ -5,7 +5,7 @@ import type { HonoEnv } from '../../types';
 import service from './service';
 
 const REPOSITORY = 'https://github.com/someone/weather';
-const descriptor = { schema_version: 1, id: 'weather', channel: 'weather-stable', public_key: 'a2V5' };
+const descriptor = { schema_version: 1, id: 'weather', channel: 'weather-stable' };
 const release = {
   id: 'weather',
   version: '1.0.0',
@@ -48,12 +48,12 @@ describe('service install', () => {
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   const preview = (repository = REPOSITORY) => call(`/api/services/preview?repository=${encodeURIComponent(repository)}`);
-  const request = { repository: REPOSITORY, public_key: 'a2V5', values: { API_KEY: 'k', UNKNOWN: 'x' } };
+  const request = { repository: REPOSITORY, values: { API_KEY: 'k', UNKNOWN: 'x' } };
 
   it('shows what will be installed', async () => {
     const { status, body } = await preview(`${REPOSITORY}.git`);
     expect(status).toBe(200);
-    expect(body).toMatchObject({ id: 'weather', repository: REPOSITORY, version: '1.0.0', name: '天気', public_key: 'a2V5' });
+    expect(body).toMatchObject({ id: 'weather', repository: REPOSITORY, version: '1.0.0', name: '天気' });
     expect(body.inputs).toEqual([{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true }]);
   });
 
@@ -76,14 +76,13 @@ describe('service install', () => {
     const [[key, value]] = [...data] as [[string, string]];
     expect(key).toMatch(/^updater:request:weather:/);
     expect(JSON.parse(value)).toEqual({
-      source: { id: 'weather', base: `${REPOSITORY}/releases/download`, channel: 'weather-stable', publicKey: 'a2V5' },
+      source: { id: 'weather', repository: 'someone/weather' },
       values: { API_KEY: 'k' },
     });
     expect(notify).toHaveBeenCalledWith(key);
   });
 
-  it('does not leave a request when the key has changed or an input is missing', async () => {
-    expect((await call('/api/services', { ...request, public_key: 'b3RoZXI=' })).status).toBe(400);
+  it('does not leave a request when an input is missing', async () => {
     expect((await call('/api/services', { ...request, values: {} })).body.error).toContain('APIキー');
     expect(data.size).toBe(0);
     expect(notify).not.toHaveBeenCalled();
