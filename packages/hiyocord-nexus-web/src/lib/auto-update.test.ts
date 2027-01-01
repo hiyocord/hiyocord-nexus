@@ -16,6 +16,14 @@ describe('describeStatus', () => {
     expect(text).toContain('署名が正しくありません');
   });
 
+  it('asks for the inputs an update needs', () => {
+    const pending = { version: '0.3.0', permissions: [], inputs: [{ name: 'API_KEY', label: 'APIキー' }] };
+    const { level, text } = describeStatus({ ...status, pending }, HOUR);
+    expect(level).toBe('warning');
+    expect(text).toContain('入力(APIキー)が必要です');
+    expect(text).not.toContain('同意');
+  });
+
   it('asks for consent while an update is pending', () => {
     const pending = { version: '0.3.0', permissions: [{ type: 'DISCORD_BOT' as const }] };
     const { level, text } = describeStatus({ ...status, pending }, HOUR);

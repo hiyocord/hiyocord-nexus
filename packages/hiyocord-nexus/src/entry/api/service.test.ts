@@ -18,10 +18,14 @@ describe('service install', () => {
   let data: Map<string, string>;
   const notify = vi.fn(async () => ({}));
   const update = vi.fn(async () => 'instance');
+  const settings = { inputs: [{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true, configured: false }] };
+  const getSettings = vi.fn(async () => settings);
+  const configure = vi.fn(async () => 'instance');
 
   beforeEach(() => {
     notify.mockClear();
     update.mockClear();
+    configure.mockClear();
     data = new Map();
     files = {
       'https://raw.githubusercontent.com/someone/weather/HEAD/hiyocord-service.json': descriptor,
@@ -41,6 +45,7 @@ describe('service install', () => {
     const KV = {
       get: async (key: string) => JSON.parse(data.get(key) ?? 'null'),
       put: async (key: string, value: string) => void data.set(key, value),
+      delete: async (key: string) => void data.delete(key),
       list: async ({ prefix }: { prefix: string }) => ({
         keys: [...data.keys()].filter((name) => name.startsWith(prefix)).sort().map((name) => ({ name })),
       }),
@@ -48,7 +53,7 @@ describe('service install', () => {
     const res = await app.request(
       path,
       { method: body ? 'POST' : 'GET', headers, ...(body && { body: JSON.stringify(body) }) },
-      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify, update } }) }
+      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify, update, getSettings, configure } }) }
     );
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
@@ -60,6 +65,19 @@ describe('service install', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({ id: 'weather', repository: REPOSITORY, version: '1.0.0', name: '天気' });
     expect(body.inputs).toEqual([{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true }]);
+  });
+
+  it('asks only for the values the user can set', async () => {
+    files['https://github.com/someone/weather/releases/download/weather-stable/release.json'] = {
+      ...release,
+      inputs: [...release.inputs, { name: 'JWT_KEY', setup: true }, { name: 'TOKEN', setup: true, editable: true }],
+    };
+    expect((await preview()).body.inputs).toEqual([
+      expect.objectContaining({ name: 'API_KEY', required: true }),
+      { name: 'TOKEN', label: 'TOKEN', help: '', secret: false, required: false },
+    ]);
+    await call('/api/services', { ...request, values: { API_KEY: 'k', JWT_KEY: 'x', TOKEN: 't' } });
+    expect(JSON.parse([...data.values()][0]!).values).toEqual({ API_KEY: 'k', TOKEN: 't' });
   });
 
   it.each(['https://evil.example/a/b', 'https://github.com/a', 'https://github.com/a/b/c', 'https://github.com/a/missing', ''])(
@@ -131,6 +149,50 @@ describe('service install', () => {
     data.set('manifest:nexus-weather', JSON.stringify({ id: 'nexus-weather' }));
     expect((await call(`/api/services/${name}/update`, {}, options)).status).toBe(status);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('lists the settings without their values', async () => {
+    expect(await call('/api/services/nexus-weather/settings')).toEqual({ status: 200, body: settings });
+    expect(getSettings).toHaveBeenCalledWith('nexus-weather');
+  });
+
+  it('explains that an old updater cannot return the settings', async () => {
+    getSettings.mockRejectedValueOnce(new TypeError('The RPC receiver does not implement the method "getSettings".'));
+    const { status, body } = await call('/api/services/nexus-weather/settings');
+    expect(status).toBe(502);
+    expect(body.error).toContain('updaterが古い');
+  });
+
+  it.each([[undefined], [[]], [[{ type: 'DISCORD_BOT' }]]])('passes only the key of the values to the updater (permissions: %j)', async (permissions) => {
+    const { status, body } = await call('/api/services/nexus-weather/settings', { values: { API_KEY: 'k' }, permissions });
+    expect(status).toBe(202);
+    expect(body).toEqual({ requested_at: expect.any(Number) });
+    const [[key, value]] = [...data] as [[string, string]];
+    expect(key).toMatch(/^updater:values:nexus-weather:/);
+    expect(JSON.parse(value)).toEqual({ API_KEY: 'k' });
+    expect(configure).toHaveBeenCalledWith('nexus-weather', key, permissions);
+  });
+
+  it('does not leave the values when the updater cannot be called', async () => {
+    configure.mockRejectedValueOnce(new Error('failed'));
+    expect((await call('/api/services/nexus-weather/settings', { values: { API_KEY: 'k' } })).status).toBe(502);
+    expect(data.size).toBe(0);
+  });
+
+  it.each([
+    ['without login', { values: { API_KEY: 'k' } }, { login: false }, 401],
+    ['without an updater', { values: { API_KEY: 'k' } }, { updater: false }, 409],
+    ['without values', { values: {} }, {}, 400],
+  ])('refuses to change settings %s', async (_, body, options, status) => {
+    expect((await call('/api/services/nexus-weather/settings', body, options)).status).toBe(status);
+    expect(data.size).toBe(0);
+    expect(configure).not.toHaveBeenCalled();
+  });
+
+  it('returns the result of the latest change, ignoring older ones', async () => {
+    data.set('updater:configure:nexus-weather', JSON.stringify({ at: 10, ok: false, error: 'failed' }));
+    expect((await call('/api/services/nexus-weather/settings/result?since=11')).body).toEqual({ result: null });
+    expect((await call('/api/services/nexus-weather/settings/result?since=9')).body).toEqual({ result: { ok: false, error: 'failed' } });
   });
 
   it('returns the last result and the recent logs of the service', async () => {

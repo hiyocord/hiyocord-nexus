@@ -23,10 +23,13 @@ const releaseSchema = z.object({
     .array(
       z.object({
         name: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
-        label: z.string(),
+        label: z.string().optional(),
         help: z.string().default(''),
         secret: z.boolean().default(false),
         required: z.boolean().default(true),
+        // サービスが作る値。利用者は、editableの場合だけ設定できる
+        setup: z.boolean().default(false),
+        editable: z.boolean().optional(),
       })
     )
     .default([]),
@@ -65,7 +68,10 @@ export const findService = async (repository: string): Promise<{ source: Service
 
   const release = releaseSchema.safeParse(await getJson(`https://github.com/${path}/releases/download/${channel}/release.json`));
   if (!release.success || release.data.id !== id) throw new ServiceSourceError('配布されている release.json の内容が正しくありません');
-  const { version, inputs, manifest } = release.data;
+  const { version, manifest } = release.data;
+  const inputs = release.data.inputs
+    .filter(({ setup, editable = !setup }) => editable)
+    .map(({ name, label = name, help, secret, required, setup }) => ({ name, label, help, secret, required: required && !setup }));
 
   return {
     source: { id, repository: path },
