@@ -25,6 +25,7 @@ const signMiddleware = (privateKey: string, algorithm: AlgorithmName): Middlewar
     const headers = await signRequest(
       algorithm,
       privateKey,
+      request,
       Object.fromEntries(request.headers),
       body
     )

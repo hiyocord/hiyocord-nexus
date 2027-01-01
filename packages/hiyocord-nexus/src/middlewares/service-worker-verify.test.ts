@@ -57,7 +57,7 @@ describe('verifyServiceWorker middleware', () => {
     expect(json).toEqual({ error: 'Missing manifest ID' });
   });
 
-  it.skip('should reject request when manifest not found in KV', async () => {
+  it('should reject request when manifest not found in KV', async () => {
     mockKV.get.mockResolvedValue(null);
 
     const headers = {
@@ -69,6 +69,7 @@ describe('verifyServiceWorker middleware', () => {
     const signedHeaders = await signRequest(
       'ed25519',
       privateKey,
+      { method: 'POST', url: 'http://localhost/test' },
       headers,
       new TextEncoder().encode(body).buffer
     );
@@ -92,7 +93,7 @@ describe('verifyServiceWorker middleware', () => {
     expect(response.status).toBe(401);
     const json = await response.json();
     expect(json).toEqual({ error: 'Manifest not found' });
-    expect(mockKV.get).toHaveBeenCalledWith('manifest:test-manifest');
+    expect(mockKV.get).toHaveBeenCalledWith('manifest:test-manifest', 'json');
   });
 
   it('should reject request when manifest lacks public_key', async () => {
@@ -105,7 +106,7 @@ describe('verifyServiceWorker middleware', () => {
       // public_key is missing
     };
 
-    mockKV.get.mockResolvedValue(JSON.stringify(manifest));
+    mockKV.get.mockResolvedValue(manifest);
 
     const headers = {
       'Content-Type': 'application/json',
@@ -116,6 +117,7 @@ describe('verifyServiceWorker middleware', () => {
     const signedHeaders = await signRequest(
       'ed25519',
       privateKey,
+      { method: 'POST', url: 'http://localhost/test' },
       headers,
       new TextEncoder().encode(body).buffer
     );
@@ -141,9 +143,7 @@ describe('verifyServiceWorker middleware', () => {
     expect(json).toEqual({ error: 'Service worker public key not configured' });
   });
 
-  it.skip('should accept valid signed request', async () => {
-    // TODO: Honoのリクエストヘッダー処理が複雑なため、統合テストでカバーする
-    // このテストはスキップして、実際のE2Eテストで検証する
+  it('should accept valid signed request', async () => {
     const manifest = {
       version: '1.0.0',
       id: 'test-manifest',
@@ -153,7 +153,7 @@ describe('verifyServiceWorker middleware', () => {
       public_key: publicKey,
     };
 
-    mockKV.get.mockResolvedValue(JSON.stringify(manifest));
+    mockKV.get.mockResolvedValue(manifest);
 
     const headers = {
       'Content-Type': 'application/json',
@@ -164,6 +164,7 @@ describe('verifyServiceWorker middleware', () => {
     const signedHeaders = await signRequest(
       'ed25519',
       privateKey,
+      { method: 'POST', url: 'http://localhost/test' },
       headers,
       new TextEncoder().encode(body).buffer
     );
@@ -189,7 +190,7 @@ describe('verifyServiceWorker middleware', () => {
     expect(json).toEqual({ success: true, manifestId: 'test-manifest' });
   });
 
-  it.skip('should reject request with invalid signature', async () => {
+  it('should reject request with invalid signature', async () => {
     const manifest = {
       version: '1.0.0',
       id: 'test-manifest',
@@ -199,7 +200,7 @@ describe('verifyServiceWorker middleware', () => {
       public_key: publicKey,
     };
 
-    mockKV.get.mockResolvedValue(JSON.stringify(manifest));
+    mockKV.get.mockResolvedValue(manifest);
 
     // 別の秘密鍵で署名
     const algorithm = getAlgorithm('ed25519');
@@ -214,6 +215,7 @@ describe('verifyServiceWorker middleware', () => {
     const signedHeaders = await signRequest(
       'ed25519',
       wrongPrivateKey,
+      { method: 'POST', url: 'http://localhost/test' },
       headers,
       new TextEncoder().encode(body).buffer
     );
@@ -239,7 +241,7 @@ describe('verifyServiceWorker middleware', () => {
     expect(json).toEqual({ error: 'Invalid signature' });
   });
 
-  it.skip('should reject request with tampered body', async () => {
+  it('should reject request with tampered body', async () => {
     const manifest = {
       version: '1.0.0',
       id: 'test-manifest',
@@ -249,7 +251,7 @@ describe('verifyServiceWorker middleware', () => {
       public_key: publicKey,
     };
 
-    mockKV.get.mockResolvedValue(JSON.stringify(manifest));
+    mockKV.get.mockResolvedValue(manifest);
 
     const headers = {
       'Content-Type': 'application/json',
@@ -261,6 +263,7 @@ describe('verifyServiceWorker middleware', () => {
     const signedHeaders = await signRequest(
       'ed25519',
       privateKey,
+      { method: 'POST', url: 'http://localhost/test' },
       headers,
       new TextEncoder().encode(originalBody).buffer
     );

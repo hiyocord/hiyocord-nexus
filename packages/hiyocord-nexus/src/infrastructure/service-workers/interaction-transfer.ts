@@ -23,11 +23,12 @@ export const InteractionTransfer = (ctx: ApplicationContext) => {
       throw new Error('NEXUS_PRIVATE_KEY is not configured');
     }
 
-    const signedHeaders = await signRequest(algorithm, privateKey, headers, body);
+    const target = { method: request.method, url: manifest.base_url + "/interactions" };
+    const signedHeaders = await signRequest(algorithm, privateKey, target, headers, body);
     const transferRequest = new Request(
-      manifest.base_url + "/interactions",
+      target.url,
       {
-        method: request.method,
+        method: target.method,
         headers: signedHeaders,
         body: body
       }

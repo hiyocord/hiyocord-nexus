@@ -17,7 +17,7 @@ describe('discord api proxy', () => {
 
   const call = async (
     approval: string | null,
-    { permissions = [{ type: 'DISCORD_BOT' }] as unknown[], path = '/users/@me', method = 'GET', body = '' } = {}
+    { permissions = [{ type: 'DISCORD_BOT' }] as unknown[], path = '/users/@me', method = 'GET', body = '', signed = {} } = {}
   ) => {
     const { publicKey, privateKey } = await getAlgorithm('ed25519').generateKeyPair();
     const stored: Record<string, unknown> = {
@@ -29,15 +29,17 @@ describe('discord api proxy', () => {
       },
       'approval:target': approval && { status: approval, updated_at: 0 },
     };
+    const url = `https://nexus.example.com/proxy/discord/api/v10${path}`;
     const headers = await signRequest(
       'ed25519',
       privateKey,
+      { method, url, ...signed },
       { 'X-Hiyocord-Manifest-Id': 'target' },
       new TextEncoder().encode(body).buffer
     );
     const app = new Hono<HonoEnv>();
     discordApiProxy(app);
-    return app.request(`https://nexus.example.com/proxy/discord/api/v10${path}`, { method, headers, ...(body && { body }) }, {
+    return app.request(url, { method, headers, ...(body && { body }) }, {
       KV: { get: async (key: string) => stored[key] ?? null },
       DISCORD_BOT_TOKEN: 'token',
     } as unknown as HonoEnv['Bindings']);
@@ -51,6 +53,15 @@ describe('discord api proxy', () => {
   it.each(['approved', null])('accepts a service whose approval is %s', async (approval) => {
     expect((await call(approval)).status).toBe(200);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['method', { method: 'GET' }],
+    ['path', { url: 'https://nexus.example.com/proxy/discord/api/v10/channels/2' }],
+    ['host', { url: 'https://other.example.com/proxy/discord/api/v10/channels/1' }],
+  ])('rejects a signature for another %s', async (_, signed) => {
+    expect((await call('approved', { method: 'DELETE', path: '/channels/1', signed })).status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   describe('DISCORD_API_SCOPE', () => {
