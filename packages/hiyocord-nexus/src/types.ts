@@ -8,7 +8,7 @@ export type HonoEnv = {
     /** updaterが接続されている場合にだけ存在する。KVに書き込んだ依頼の処理を開始させる */
     UPDATER?: {
       notify(key: string): Promise<unknown>;
-      /** 権限の追加に同意し、保留中の更新を開始させる */
+      /** サービスの更新を開始させる。permissionsは、追加に同意した権限 */
       update(name: string, permissions: ServicePreview["permissions"]): Promise<unknown>;
     };
     CF_VERSION_METADATA?: WorkerVersionMetadata;

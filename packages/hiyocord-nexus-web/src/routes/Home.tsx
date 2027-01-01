@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { RegisteredManifest } from '../lib/types';
-import { AutoUpdate } from '../components/AutoUpdate';
+import { AutoUpdateNotice } from '../components/AutoUpdateNotice';
 import { useFetch } from '../hooks/use-fetch';
 import './Home.css';
 
@@ -53,6 +53,8 @@ export function Home() {
         </p>
       </div>
 
+      <AutoUpdateNotice />
+
       <div className="stats-grid">
         <Link to="/manifests" className="stat-card stat-card-link">
           <div className="stat-icon">📦</div>
@@ -94,8 +96,6 @@ export function Home() {
           <span className="action-arrow">→</span>
         </Link>
       </div>
-
-      <AutoUpdate />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import type { RegisteredManifest } from '../lib/types';
 import { useFetch } from '../hooks/use-fetch';
+import { ServiceUpdates } from '../components/ServiceUpdates';
 import { StateBadge } from '../components/StateBadge';
 import './ManifestDetail.css';
 
@@ -142,7 +143,7 @@ export function ManifestDetail() {
         <div className="info-grid">
           <div className="info-item">
             <span className="info-label">Version</span>
-            <span className="info-value">{manifest.version}</span>
+            <span className="info-value">{manifest.service_version ?? '不明(次回の定期実行の後に表示されます)'}</span>
           </div>
           <div className="info-item">
             <span className="info-label">Base URL</span>
@@ -154,6 +155,14 @@ export function ManifestDetail() {
           </div>
         </div>
       </div>
+
+      <ServiceUpdates
+        key={manifest.id}
+        name={manifest.id}
+        // service_versionを登録しない古いupdaterが追加したサービスでは、更新の結果に記録されたバージョンを表示する
+        onLoaded={(version) => setManifest((it) => it && { ...it, service_version: it.service_version ?? version })}
+        onUpdated={(service_version) => setManifest((it) => it && { ...it, service_version })}
+      />
 
       <div className="detail-section">
         <h3 className="section-title">Application Commands</h3>

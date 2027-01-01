@@ -14,6 +14,7 @@ const manifestSchema = z.object({
   id: z.string(),
   name: z.string(),
   version: z.string(),
+  service_version: z.string().exactOptional(),
   description: z.string().exactOptional(),
   base_url: z.string(),
   application_commands: z.object({

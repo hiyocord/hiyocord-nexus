@@ -41,6 +41,9 @@ describe('service install', () => {
     const KV = {
       get: async (key: string) => JSON.parse(data.get(key) ?? 'null'),
       put: async (key: string, value: string) => void data.set(key, value),
+      list: async ({ prefix }: { prefix: string }) => ({
+        keys: [...data.keys()].filter((name) => name.startsWith(prefix)).sort().map((name) => ({ name })),
+      }),
     };
     const res = await app.request(
       path,
@@ -109,6 +112,39 @@ describe('service install', () => {
   ])('refuses consent %s', async (_, body, options, status) => {
     expect((await call('/api/services/nexus-weather/consent', body, options)).status).toBe(status);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('starts an update without consenting to any permissions', async () => {
+    data.set('manifest:nexus-weather', JSON.stringify({ id: 'nexus-weather' }));
+    const before = Date.now();
+    const { status, body } = await call('/api/services/nexus-weather/update', {});
+    expect(status).toBe(202);
+    expect(body.requested_at).toBeGreaterThanOrEqual(before);
+    expect(update).toHaveBeenCalledWith('nexus-weather', []);
+  });
+
+  it.each([
+    ['without login', 'nexus-weather', { login: false }, 401],
+    ['without an updater', 'nexus-weather', { updater: false }, 409],
+    ['an unknown service', 'nexus', {}, 404],
+  ])('refuses to update %s', async (_, name, options, status) => {
+    data.set('manifest:nexus-weather', JSON.stringify({ id: 'nexus-weather' }));
+    expect((await call(`/api/services/${name}/update`, {}, options)).status).toBe(status);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('returns the last result and the recent logs of the service', async () => {
+    data.set('updater:status:nexus-weather', JSON.stringify({ at: 99, ok: true, version: '0.2.0' }));
+    for (let at = 10; at < 35; at++) data.set(`updater:log:nexus-weather:${at}`, JSON.stringify({ at, ok: true }));
+    data.set('updater:log:nexus-weather-2:50', JSON.stringify({ at: 50, ok: true }));
+    const { body } = await call('/api/services/nexus-weather/updates');
+    expect(body.status).toEqual({ name: 'nexus-weather', at: 99, ok: true, version: '0.2.0' });
+    expect((body.logs as { at: number }[]).map((it) => it.at)).toEqual(Array.from({ length: 20 }, (_, i) => 34 - i));
+  });
+
+  it('returns no results before the first run, and requires login', async () => {
+    expect((await call('/api/services/nexus-weather/updates')).body).toEqual({ status: null, logs: [] });
+    expect((await call('/api/services/nexus-weather/updates', undefined, { login: false })).status).toBe(401);
   });
 
   it('requires login and an updater', async () => {

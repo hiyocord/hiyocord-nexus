@@ -63,6 +63,12 @@ describe('manifest registration', () => {
     expect(await post(`/api/manifests/${ID}/register?sha256=abc`)).toBe(403);
   });
 
+  it('keeps the release version of the service', async () => {
+    data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest({ service_version: '0.2.0' })));
+    expect(await post(`/api/manifests/${ID}/register?sha256=abc`)).toBe(200);
+    expect(JSON.parse(data.get(`manifest:${ID}`)!)).toMatchObject({ version: '1.0.0', service_version: '0.2.0' });
+  });
+
   it.each([['another id', { id: 'other' }], ['a missing field', { public_key: undefined }]])('refuses %s', async (_, override) => {
     data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest(override)));
     expect(await post(`/api/manifests/${ID}/register?sha256=abc`)).toBe(400);

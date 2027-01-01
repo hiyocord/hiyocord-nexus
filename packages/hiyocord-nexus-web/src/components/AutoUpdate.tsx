@@ -4,22 +4,27 @@ import { type AutoUpdateStatus, describeStatus, type PendingUpdate } from '../li
 import { PermissionList } from './PermissionList';
 import './AutoUpdate.css';
 
-/** updaterがないnexusでは、何も表示しない */
+/** nexus、updater、サービスの、最新の更新結果 */
 export function AutoUpdate() {
-  const [statuses, setStatuses] = useState<AutoUpdateStatus[]>([]);
+  const [statuses, setStatuses] = useState<AutoUpdateStatus[]>();
+  const [isFailed, setIsFailed] = useState(false);
   const client = useFetch();
 
   useEffect(() => {
     client
       .GET('/api/auto-update')
-      .then(({ data }) => setStatuses(data ?? []))
-      .catch(console.error);
+      .then(({ data }) => (data ? setStatuses(data) : setIsFailed(true)))
+      .catch((e) => {
+        console.error(e);
+        setIsFailed(true);
+      });
   }, []);
 
-  if (!statuses.length) return null;
+  if (isFailed) return <p role="alert">自動更新の状態を取得できませんでした。</p>;
+  if (!statuses) return <p>読み込み中...</p>;
+  if (!statuses.length) return <p>更新の結果はまだありません。updaterをデプロイすると、最初の定期実行の後に表示されます。</p>;
   return (
     <section className="auto-update">
-      <h3>自動更新</h3>
       <dl>
         {statuses.map((status) => {
           const { level, text } = describeStatus(status, Date.now());
@@ -39,7 +44,7 @@ export function AutoUpdate() {
 type Progress = 'waiting' | 'sending' | 'started' | 'failed';
 
 /** 増える権限を表示し、同意したら更新を開始する */
-function Consent({ name, pending: { version, permissions } }: { name: string; pending: PendingUpdate }) {
+export function Consent({ name, pending: { version, permissions } }: { name: string; pending: PendingUpdate }) {
   const [progress, setProgress] = useState<Progress>('waiting');
   const client = useFetch();
 
@@ -59,7 +64,7 @@ function Consent({ name, pending: { version, permissions } }: { name: string; pe
       <p>追加される権限</p>
       <PermissionList permissions={permissions} />
       {progress === 'failed' && <p role="alert">更新を開始できませんでした。もう一度お試しください。</p>}
-      <button className="auto-update-consent" disabled={progress === 'sending'} onClick={consent}>
+      <button className="auto-update-button" disabled={progress === 'sending'} onClick={consent}>
         同意して{version}に更新する
       </button>
     </>

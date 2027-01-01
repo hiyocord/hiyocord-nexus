@@ -8,6 +8,7 @@ import { Home } from './routes/Home';
 import { Manifests } from './routes/Manifests';
 import { AddService } from './routes/AddService';
 import { ManifestDetail } from './routes/ManifestDetail';
+import { Updater } from './routes/Updater';
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
             <Route path="manifests" element={<Manifests />} />
             <Route path="services/new" element={<AddService />} />
             <Route path="manifests/:id" element={<ManifestDetail />} />
+            <Route path="updater" element={<Updater />} />
           </Route>
         </Routes>
       </AuthProvider>
