@@ -1,5 +1,17 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.10.0
+
+### Minor Changes
+
+- [#243](https://github.com/hiyocord/hiyocord-nexus/pull/243) [`eaa1507`](https://github.com/hiyocord/hiyocord-nexus/commit/eaa1507c3f277ea6bd15aa43a6a38ef6cd37fd14) Thanks [@kurages](https://github.com/kurages)! - サービスの画面で、追加した後も入力値を設定できるようにする。更新で必須の入力が増えた場合は、入力してから更新を再開できる
+
+### Patch Changes
+
+- Updated dependencies [[`eaa1507`](https://github.com/hiyocord/hiyocord-nexus/commit/eaa1507c3f277ea6bd15aa43a6a38ef6cd37fd14)]:
+  - @hiyocord/hiyocord-nexus-types@0.11.0
+  - @hiyocord/hiyocord-nexus-core@0.9.4
+
 ## 0.9.0
 
 ### Minor Changes
