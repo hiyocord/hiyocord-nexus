@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import type { ManifestLatestVersion } from '../lib/types';
+import type { RegisteredManifest } from '../lib/types';
 import { useFetch } from '../hooks/use-fetch';
+import { StateBadge } from '../components/StateBadge';
 import './ManifestDetail.css';
 
 export function ManifestDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [manifest, setManifest] = useState<ManifestLatestVersion | null>(null);
+  const [manifest, setManifest] = useState<RegisteredManifest | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const client = useFetch();
@@ -32,7 +33,6 @@ export function ManifestDetail() {
         }
 
         console.log('Manifest data:', data);
-        console.log('approval_status:', data?.approval_status);
         setManifest(data || null);
       } catch (err) {
         setError('サービスの取得に失敗しました');
@@ -68,59 +68,19 @@ export function ManifestDetail() {
     }
   };
 
-  const handleApprove = async () => {
+  const handleToggle = async () => {
     if (!manifest || !id) return;
 
-    if (confirm(`サービス "${manifest.name}" を承認しますか？`)) {
-      try {
-        const { error } = await client.POST('/api/manifests/{id}/approve', {
-          params: { path: { id } },
-        });
-
-        if (error) {
-          alert('サービスの承認に失敗しました');
-          return;
-        }
-
-        alert('サービスを承認しました');
-        // 承認状態を更新
-        setManifest({
-          ...manifest,
-          approval_status: 'approved',
-          approval_updated_at: Date.now(),
-        });
-      } catch (err) {
-        alert('サービスの承認に失敗しました');
-        console.error(err);
-      }
-    }
-  };
-
-  const handleReject = async () => {
-    if (!manifest || !id) return;
-
-    if (confirm(`サービス "${manifest.name}" を却下しますか？`)) {
-      try {
-        const { error } = await client.POST('/api/manifests/{id}/reject', {
-          params: { path: { id } },
-        });
-
-        if (error) {
-          alert('サービスの却下に失敗しました');
-          return;
-        }
-
-        alert('サービスを却下しました');
-        // 承認状態を更新
-        setManifest({
-          ...manifest,
-          approval_status: 'rejected',
-          approval_updated_at: Date.now(),
-        });
-      } catch (err) {
-        alert('サービスの却下に失敗しました');
-        console.error(err);
-      }
+    const enabled = !manifest.enabled;
+    const action = enabled ? '有効' : '無効';
+    if (!confirm(`サービス "${manifest.name}" を${action}にしますか？`)) return;
+    try {
+      const { error } = await client.PUT('/api/manifests/{id}/enabled', { params: { path: { id } }, body: { enabled } });
+      if (error) throw error;
+      setManifest({ ...manifest, enabled });
+    } catch (err) {
+      alert(`サービスを${action}にできませんでした`);
+      console.error(err);
     }
   };
 
@@ -162,30 +122,15 @@ export function ManifestDetail() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <h2 className="detail-title">{manifest.name}</h2>
-              {(!manifest.approval_status || manifest.approval_status === 'pending') && (
-                <span className="badge badge-pending">Pending</span>
-              )}
-              {manifest.approval_status === 'approved' && (
-                <span className="badge badge-approved">Approved</span>
-              )}
-              {manifest.approval_status === 'rejected' && (
-                <span className="badge badge-rejected">Rejected</span>
-              )}
+              <StateBadge enabled={manifest.enabled} />
             </div>
             <p className="detail-id">{manifest.id}</p>
           </div>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {manifest.approval_status !== 'approved' && (
-            <button onClick={handleApprove} className="btn btn-success">
-              承認
-            </button>
-          )}
-          {manifest.approval_status !== 'rejected' && (
-            <button onClick={handleReject} className="btn btn-warning">
-              却下
-            </button>
-          )}
+          <button onClick={handleToggle} className="btn">
+            {manifest.enabled ? '無効にする' : '有効にする'}
+          </button>
           <button onClick={handleDelete} className="btn btn-danger btn-delete">
             削除
           </button>

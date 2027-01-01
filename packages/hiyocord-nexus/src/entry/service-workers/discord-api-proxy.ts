@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { HonoEnv } from "../../types";
 import { DiscordApiProxyService } from "../../usecase/discord-api-proxy";
 import { createApplicationContext } from "../../application-context";
-import { ApprovalStore } from "../../infrastructure/approval";
+import { ServiceStateStore } from "../../infrastructure/service-state";
 import { verifyServiceWorker } from "../../middlewares/service-worker-verify";
 
 export default (app: Hono<HonoEnv>) => {
@@ -10,10 +10,8 @@ export default (app: Hono<HonoEnv>) => {
     const ctx = createApplicationContext(c)
     const manifestId = c.var.manifestId;
 
-    // 承認状態が存在しない場合はapprovedとして扱う（後方互換性）
-    const approval = await ApprovalStore(ctx).get(manifestId);
-    if ((approval?.status ?? "approved") !== "approved") {
-      return c.json({ error: "Manifest is not approved" }, 403);
+    if (!await ServiceStateStore(ctx).isEnabled(manifestId)) {
+      return c.json({ error: "Service is disabled" }, 403);
     }
 
     const response = await DiscordApiProxyService(ctx, c.req.raw, manifestId);
