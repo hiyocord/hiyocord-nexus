@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-types
 
+## 0.7.0
+
+### Minor Changes
+
+- [#232](https://github.com/hiyocord/hiyocord-nexus/pull/232) [`f90c784`](https://github.com/hiyocord/hiyocord-nexus/commit/f90c78431eeb06953a146684d1913287ce1da718) Thanks [@kurages](https://github.com/kurages)! - 管理画面から追加したサービスを、承認なしで利用できるようにする。updaterが接続したサービスの登録は、updater以外から変更できないようにする
+
 ## 0.6.0
 
 ### Minor Changes

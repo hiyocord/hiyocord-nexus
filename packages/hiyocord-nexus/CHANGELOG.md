@@ -1,5 +1,19 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.6.0
+
+### Minor Changes
+
+- [#232](https://github.com/hiyocord/hiyocord-nexus/pull/232) [`f90c784`](https://github.com/hiyocord/hiyocord-nexus/commit/f90c78431eeb06953a146684d1913287ce1da718) Thanks [@kurages](https://github.com/kurages)! - 管理画面から追加したサービスを、承認なしで利用できるようにする。updaterが接続したサービスの登録は、updater以外から変更できないようにする
+
+- [#234](https://github.com/hiyocord/hiyocord-nexus/pull/234) [`5da53ef`](https://github.com/hiyocord/hiyocord-nexus/commit/5da53ef14b79c097484fd8c9750765d0643e25b4) Thanks [@kurages](https://github.com/kurages)! - **破壊的変更**: nexusとサービスの間の通信で、署名の対象にHTTPメソッド、URL、サービスのIDを加える。nexusと、`useNexusFetch` や `nexusVerifyMiddleware` を使うサービスの両方を更新する必要がある。`signRequest` と `verifyRequest` は、第3引数に送信先を受け取る。使われていなかった `signServiceWorkerRequest` と `signDiscordApiProxyRequest` を削除する
+
+### Patch Changes
+
+- Updated dependencies [[`f90c784`](https://github.com/hiyocord/hiyocord-nexus/commit/f90c78431eeb06953a146684d1913287ce1da718), [`5da53ef`](https://github.com/hiyocord/hiyocord-nexus/commit/5da53ef14b79c097484fd8c9750765d0643e25b4)]:
+  - @hiyocord/hiyocord-nexus-types@0.7.0
+  - @hiyocord/hiyocord-nexus-core@0.9.0
+
 ## 0.5.0
 
 ### Minor Changes
