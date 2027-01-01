@@ -4,7 +4,8 @@ import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types';
 import type { ApplicationContext } from '../application-context';
 import { ApprovalStore } from '../infrastructure/approval';
 import { ManifestStore } from '../infrastructure/manifest';
-import { ManifestDiscardService, ManifestRegisterService } from './manifest';
+import { ManifestDeleteService, ManifestDiscardService, ManifestRegisterService } from './manifest';
+import { ManifestApprovalService, ManifestRejectionService } from './manifest-approval';
 
 const createKV = () => {
   const storage = new Map<string, string>();
@@ -151,6 +152,42 @@ describe('ManifestRegisterService', () => {
     it('succeeds when nothing was registered', async () => {
       await permit('missing');
       expect(await ManifestDiscardService(ctx, 'missing')).toBe(true);
+    });
+  });
+
+  describe('Discord commands', () => {
+    const GUILD = '100';
+    const withGuild = (id: string) => createManifest(id, {
+      application_commands: { global: [], guild: [{ name: `${id}-command`, description: 'test', type: 1, guild_id: [GUILD] }] },
+    } as Partial<ManifestAnyVersion>);
+    /** Names of the commands left on Discord, by URL suffix */
+    const registered = () => Object.fromEntries(fetchMock.mock.calls.map(([url, init]) => [
+      url.replace(/^.*app-id\//, ''),
+      JSON.parse(init.body as string).map((it: { name: string }) => it.name),
+    ]));
+
+    it('does not register commands of services waiting for approval', async () => {
+      await ManifestApprovalService(ctx, 'target');
+      expect(registered()).toEqual({ commands: ['target-command'] });
+    });
+
+    it('keeps the commands of other approved services on rejection', async () => {
+      await register(withGuild('guild'));
+      await approve('other');
+      await approve('guild');
+      await ManifestRejectionService(ctx, 'target');
+      expect(registered()).toEqual({ commands: ['other-command'], [`guilds/${GUILD}/commands`]: ['guild-command'] });
+    });
+
+    it.each([
+      ['rejection', () => ManifestRejectionService(ctx, 'guild')],
+      ['deletion', async () => (await ManifestDeleteService(ctx, 'guild'))?.()],
+      ['update', () => register({ ...withGuild('guild'), application_commands: { global: [], guild: [] } })],
+    ])('removes commands from a guild that has no more commands on %s', async (_, change) => {
+      await register(withGuild('guild'));
+      await approve('guild');
+      await change();
+      expect(registered()).toEqual({ commands: [], [`guilds/${GUILD}/commands`]: [] });
     });
   });
 });

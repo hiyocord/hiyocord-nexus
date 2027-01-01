@@ -1,81 +1,8 @@
-import type { DiscordCommand, ManifestLatestVersion } from '@hiyocord/hiyocord-nexus-types'
+import type { ManifestLatestVersion } from '@hiyocord/hiyocord-nexus-types'
 import { ApplicationContext } from '../application-context'
 import { ManifestStore } from '../infrastructure/manifest'
 import { ApprovalStore } from '../infrastructure/approval'
-
-const getCommandObject = (manifests: ManifestLatestVersion[]) => {
-  const guildCmdManifest = manifests.map(it => it.application_commands.guild)
-      .filter(it => it.length !== 0)
-      .flat()
-
-  const guildId = Array.from(new Set(guildCmdManifest.map(it => it.guild_id).flat()))
-  const guildCmd = guildId.reduce((pre, it) => {
-    const commands = guildCmdManifest.filter(cmd => cmd.guild_id.includes(it))
-    commands.map(cmd => {
-      const { guild_id, ...request} = cmd
-      return request
-    })
-    return {...pre, [it]: commands}
-  }, {} as {[k: string]: DiscordCommand[]})
-
-  const globalCmd = manifests.map(it => it.application_commands.global)
-      .filter(it => it.length !== 0)
-      .flat()
-
-  return {
-    global: globalCmd,
-    guild: guildCmd
-  }
-}
-
-const registerCommandSet = async (
-  url: string,
-  commands: DiscordCommand[],
-  token: string
-) => {
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: {
-      "Authorization": `Bot ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(commands),
-  })
-
-  if (res.ok) {
-    console.log(`✅ Registered ${commands.length} command(s) to ${url}`)
-  } else {
-    const text = await res.text()
-    console.error(`❌ Failed to register commands ${JSON.stringify(commands)} (${url}): ${res.status} ${text}`)
-  }
-}
-
-/**
- * 承認待ちに戻したサービスのコマンドだけをDiscordから外す
- * (PUTは全件置き換えなので、承認済みのほかのサービスのコマンドを登録し直す)
- */
-const unregisterDiscordCommands = async (
-  ctx: ApplicationContext,
-  existing: ManifestLatestVersion
-) => {
-  const approvalStore = ApprovalStore(ctx)
-  const others = (await ManifestStore(ctx).findAll()).filter(it => it.id !== existing.id)
-  const statuses = await Promise.all(others.map(it => approvalStore.get(it.id)))
-  // 承認状態が存在しない場合はapprovedとして扱う（後方互換性）
-  const approved = others.filter((_, i) => (statuses[i]?.status ?? 'approved') === 'approved')
-
-  const { global, guild } = getCommandObject(approved)
-  const guildIds = new Set([
-    ...Object.keys(guild),
-    ...Object.keys(getCommandObject([existing]).guild)
-  ])
-
-  const baseUrl = `https://discord.com/api/v10/applications/${ctx.discord.getApplicationId()}`
-  await registerCommandSet(`${baseUrl}/commands`, global, ctx.discord.getToken())
-  await Promise.all(Array.from(guildIds).map(id =>
-    registerCommandSet(`${baseUrl}/guilds/${id}/commands`, guild[id] ?? [], ctx.discord.getToken())
-  ))
-}
+import { syncDiscordCommands } from './discord-commands'
 
 const hasPermissionsChanged = (oldManifest: ManifestLatestVersion, newManifest: ManifestLatestVersion): boolean => {
   const oldPerms = JSON.stringify(oldManifest.permissions)
@@ -120,7 +47,7 @@ export const ManifestRegisterService = async (ctx: ApplicationContext, manifest:
       })
       await manifestStore.remove(manifest.id)
       await manifestStore.save(manifest)
-      await unregisterDiscordCommands(ctx, existing)
+      await syncDiscordCommands(ctx, existing)
 
       return async () => {
         // 承認後に実行
@@ -143,17 +70,7 @@ export const ManifestRegisterService = async (ctx: ApplicationContext, manifest:
 
       // 既に承認済みの場合はDiscordコマンドを再登録
       if (statusToSave.status === 'approved') {
-        return async () => {
-          const baseUrl = `https://discord.com/api/v10/applications/${ctx.discord.getApplicationId()}`
-          const manifests = await manifestStore.findAll()
-          const { global, guild } = getCommandObject(manifests)
-
-          await registerCommandSet(`${baseUrl}/commands`, global, ctx.discord.getToken())
-          const req = Object.keys(guild).map(k =>
-            registerCommandSet(`${baseUrl}/guilds/${k}/commands`, guild[k]!, ctx.discord.getToken())
-          )
-          await Promise.all(req)
-        }
+        return () => syncDiscordCommands(ctx, existing, manifest)
       } else {
         return async () => {
           // rejected or pending: 何もしない
@@ -178,29 +95,17 @@ export const ManifestDeleteService = async (ctx: ApplicationContext, manifestId:
   const manifestStore = ManifestStore(ctx)
   const approvalStore = ApprovalStore(ctx)
 
-  const deleted = await manifestStore.remove(manifestId)
-  if (!deleted) {
+  const manifest = await manifestStore.findById(manifestId)
+  if (!manifest) {
     return null
   }
+  await manifestStore.remove(manifestId)
 
   // 承認状態も削除
   await approvalStore.remove(manifestId)
 
   // Discordコマンド再登録を非同期実行
-  return async () => {
-    const baseUrl = `https://discord.com/api/v10/applications/${ctx.discord.getApplicationId()}`
-    const manifests = await manifestStore.findAll()
-    const { global, guild } = getCommandObject(manifests)
-
-    // グローバルコマンド登録
-    await registerCommandSet(`${baseUrl}/commands`, global, ctx.discord.getToken())
-
-    // ギルドコマンド登録
-    const req = Object.keys(guild).map(k =>
-      registerCommandSet(`${baseUrl}/guilds/${k}/commands`, guild[k]!, ctx.discord.getToken())
-    )
-    await Promise.all(req)
-  }
+  return () => syncDiscordCommands(ctx, manifest)
 }
 
 /**
