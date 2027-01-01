@@ -13,9 +13,9 @@ describe('release scripts', () => {
   const run = (name: string, args: string[], env = {}) =>
     execFileSync('node', [script(name), ...args], { env: { ...process.env, ...env }, stdio: 'pipe', encoding: 'utf8' });
 
-  const setup = (config = {}) => {
+  const setup = (config = {}, packageJson = {}) => {
     const files = {
-      'package.json': JSON.stringify({ version: '1.2.3' }),
+      'package.json': JSON.stringify({ version: '1.2.3', ...packageJson }),
       '.wrangler/deploy/config.json': JSON.stringify({ configPath: '../../dist/worker/wrangler.json' }),
       'dist/worker/wrangler.json': JSON.stringify({
         name: 'example',
@@ -51,6 +51,19 @@ describe('release scripts', () => {
     expect(JSON.parse(first)).toMatchObject({ id: 'example', version: '1.2.3' });
     const files = execFileSync('tar', ['-tzf', join(out(), 'bundle.tar.gz')], { encoding: 'utf8' }).trim().split('\n');
     expect(files).toEqual(['assets/', 'assets/index.html', 'worker/', 'worker/index.js']);
+  });
+
+  it('includes the health check and version metadata', () => {
+    setup({ version_metadata: { binding: 'VERSION' } }, { healthPath: '/health' });
+    run('pack.mjs', [dir, out()]);
+    const release = JSON.parse(readFileSync(join(out(), 'release.json'), 'utf8'));
+    expect(release.health_path).toBe('/health');
+    expect(release.worker.bindings).toContainEqual({ type: 'version_metadata', name: 'VERSION' });
+  });
+
+  it('rejects a health check without version metadata', () => {
+    setup({}, { healthPath: '/health' });
+    expect(() => run('pack.mjs', [dir, out()])).toThrow('version_metadata');
   });
 
   it.each([

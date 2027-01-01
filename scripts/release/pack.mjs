@@ -16,7 +16,7 @@ if (!packageDir || !outDir) {
 }
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-const { version } = readJson(join(packageDir, "package.json"));
+const { version, healthPath } = readJson(join(packageDir, "package.json"));
 const deployDir = join(packageDir, ".wrangler/deploy");
 const configPath = join(deployDir, readJson(join(deployDir, "config.json")).configPath);
 const config = readJson(configPath);
@@ -25,6 +25,7 @@ const workerDir = dirname(configPath);
 // 配布先に依存する値や、release.jsonで表現できない設定が混ざっていたら止める
 const problems = [];
 if (!version) problems.push("package.json has no version");
+if (healthPath && !config.version_metadata) problems.push("healthPath requires version_metadata");
 if (config.routes?.length || config.route) problems.push("routes must not be included");
 if (config.kv_namespaces.some((it) => it.id)) problems.push("KV id must not be included");
 if (Object.keys(config.vars ?? {}).length) problems.push("vars are not supported");
@@ -71,13 +72,18 @@ try {
     schema_version: 1,
     id: config.name,
     version,
+    // updaterが、新しい版が動いていることを確かめるURL
+    ...(healthPath && { health_path: healthPath }),
     commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     worker: {
       main_module: config.main,
       compatibility_date: config.compatibility_date,
       compatibility_flags: config.compatibility_flags,
       observability: config.observability,
-      bindings: config.kv_namespaces.map((it) => ({ type: "kv_namespace", name: it.binding })),
+      bindings: [
+        ...config.kv_namespaces.map((it) => ({ type: "kv_namespace", name: it.binding })),
+        ...(config.version_metadata ? [{ type: "version_metadata", name: config.version_metadata.binding }] : []),
+      ],
       ...(config.assets && {
         assets: {
           not_found_handling: config.assets.not_found_handling,
