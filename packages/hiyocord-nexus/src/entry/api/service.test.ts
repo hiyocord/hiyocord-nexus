@@ -106,6 +106,7 @@ describe('service install', () => {
     expect(JSON.parse(value)).toEqual({
       source: { id: 'weather', repository: 'someone/weather' },
       values: { API_KEY: 'k' },
+      version: '1.0.0',
     });
     expect(notify).toHaveBeenCalledWith(key);
   });
