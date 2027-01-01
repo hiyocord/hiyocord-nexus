@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sValidator } from "@hono/standard-validator";
 import { HonoEnv } from "../../types";
 import { requireAuth } from "../../middlewares/auth";
-import { findService, ServiceSourceError } from "../../usecase/service-source";
+import { findService, permissionSchema, ServiceSourceError } from "../../usecase/service-source";
 
 const REQUEST_PREFIX = "updater:request:";
 const RESULT_PREFIX = "updater:install:";
@@ -12,6 +12,8 @@ const requestSchema = z.object({
   repository: z.string(),
   values: z.record(z.string(), z.string().max(4096)),
 });
+
+const consentSchema = z.object({ permissions: z.array(permissionSchema) });
 
 const fail = (c: Context, e: unknown) => {
   if (e instanceof ServiceSourceError) return c.json({ error: e.message }, 400);
@@ -49,6 +51,13 @@ export default (app: Hono<HonoEnv>) => {
     } catch (e) {
       return fail(c, e);
     }
+  });
+
+  /** 権限が増えるため保留中の更新に同意する。画面に表示した権限だけをupdaterに伝え、それ以上に増えていれば、再び同意を求める */
+  app.post("/api/services/:name/consent", requireAuth, sValidator("json", consentSchema), async (c) => {
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていません" }, 409);
+    await c.env.UPDATER.update(c.req.param("name"), c.req.valid("json").permissions);
+    return c.json({}, 202);
   });
 
   /** 追加の結果。完了していなければnullを返す */

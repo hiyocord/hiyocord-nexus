@@ -11,7 +11,7 @@ const descriptorSchema = z.object({
   channel: z.string().regex(/^[\w.@-]+$/),
 });
 
-const permissionSchema = z.union([
+export const permissionSchema = z.union([
   z.object({ type: z.literal('DISCORD_BOT') }),
   z.object({ type: z.literal('DISCORD_API_SCOPE'), scopes: z.record(z.string(), z.array(z.string())) }),
 ]);

@@ -36,3 +36,27 @@
   color: #4f545c;
   overflow-wrap: anywhere;
 }
+
+.auto-update ul {
+  margin: 0.25rem 0 0.75rem 0;
+  padding-left: 1.25rem;
+}
+
+.auto-update p {
+  margin: 0.5rem 0 0 0;
+}
+
+.auto-update-consent {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background: #5865f2;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auto-update-consent:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
