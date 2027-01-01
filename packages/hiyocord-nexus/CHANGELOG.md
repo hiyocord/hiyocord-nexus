@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.4.1
+
+### Patch Changes
+
+- [#224](https://github.com/hiyocord/hiyocord-nexus/pull/224) [`0e24447`](https://github.com/hiyocord/hiyocord-nexus/commit/0e24447b03d2383fc183b1f53b84a11df2f27fb6) Thanks [@kurages](https://github.com/kurages)! - Discordの疎通確認(PING)に応答せず、Interactions Endpoint URLを保存できない問題を修正
+
 ## 0.4.0
 
 ### Minor Changes
