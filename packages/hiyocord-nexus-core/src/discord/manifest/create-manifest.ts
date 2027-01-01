@@ -34,23 +34,10 @@ export function createManifest(
   // Get all ApplicationCommand handlers from registry
   const handlers: (ApplicationCommandHandler | DeferredApplicationCommandHandler)[] = registry.get(InteractionType.ApplicationCommand);
 
-  const getOptions = (it: ApplicationCommandHandler | DeferredApplicationCommandHandler) => {
-    if(!it.options) {
-      return null;
-    }
-    return it.options.map(opt => ({
-        type: opt.type,
-        name: opt.name,
-        name_localizations: null,
-        description: opt.description,
-        description_localizations: null,
-        // optionの種類によっては持たない項目
-        autocomplete: "autocomplete" in opt ? opt.autocomplete ?? null : null,
-        min_length: "min_length" in opt ? opt.min_length ?? null : null,
-        max_length: "max_length" in opt ? opt.max_length ?? null : null,
-        required: opt.required ?? null
-      }))
-  }
+  // 項目を選んで写すと、choicesやサブコマンドの中身などが漏れるため、そのまま渡す。
+  // 翻訳文の値がnullになり得るかだけ型が違うが、Discordはどちらも受け付ける
+  const getOptions = (it: ApplicationCommandHandler | DeferredApplicationCommandHandler) =>
+    (it.options ?? null) as ManifestLatestVersion["application_commands"]["global"][number]["options"];
 
   // Convert handlers to Nexus command definitions
   const globalCommands = handlers.filter(it => it.guildIds?.length == 0).map(it => {
