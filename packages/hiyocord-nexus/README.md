@@ -6,9 +6,11 @@
 
 ## デプロイ
 
-ルートで `npm run build` の後に `npm run deploy` を実行する。`workers.dev` で配信し、KVがなければ作成する。
+通常は、[installer](https://setup.hiyocord.org)でデプロイし、以降の更新はupdaterに任せる。CIからは直接デプロイしない。
 
-KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiyocord_nexus/wrangler.json` に書き込む([CI](../../.github/workflows/ci.yaml)の `set environment` を参照)。
+開発用に手動でデプロイする場合は、ルートで `npm run build` の後に `npm run deploy` を実行する。`workers.dev` で配信し、KVがなければ作成する。**installerでデプロイしたnexusに対しては実行しない。** updaterやサービスとの接続が失われる。
+
+KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiyocord_nexus/wrangler.json` に書き込む。
 
 ## 成果物の配布
 
