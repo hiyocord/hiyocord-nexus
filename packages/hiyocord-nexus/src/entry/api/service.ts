@@ -21,7 +21,17 @@ const SECRET_OPTIONS = { expirationTtl: 24 * 60 * 60 };
 
 const valuesSchema = z.record(z.string(), z.string().max(4096));
 
-const requestSchema = z.object({ repository: z.string(), values: valuesSchema });
+// 詳しい形式はupdaterが確認する
+const hostnameSchema = z.string().trim().toLowerCase().max(253).regex(/^[a-z0-9.-]+\.[a-z0-9-]+$/);
+
+const requestSchema = z.object({
+  repository: z.string(),
+  values: valuesSchema,
+  /** サービスに割り当てる独自ドメイン */
+  domain: hostnameSchema.optional(),
+});
+
+const domainSchema = z.object({ hostname: hostnameSchema });
 
 const settingsSchema = z.object({
   values: valuesSchema.refine((it) => Object.keys(it).length > 0),
@@ -34,6 +44,19 @@ const consentSchema = z.object({ permissions: z.array(permissionSchema) });
 const fail = (c: Context, e: unknown) => {
   if (e instanceof ServiceSourceError) return c.json({ error: e.message }, 400);
   throw e;
+};
+
+type Updater = NonNullable<HonoEnv["Bindings"]["UPDATER"]>;
+
+const changeDomain = async (c: Context<HonoEnv>, change: (updater: Updater) => Promise<{ error?: string }>) => {
+  if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、独自ドメインを変更できません" }, 409);
+  try {
+    const { error } = await change(c.env.UPDATER);
+    return error ? c.json({ error }, 400) : c.json({}, 200);
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: "独自ドメインを変更できませんでした" }, 502);
+  }
 };
 
 /**
@@ -51,7 +74,7 @@ export default (app: Hono<HonoEnv>) => {
 
   app.post("/api/services", requireAuth, sValidator("json", requestSchema), async (c) => {
     if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、サービスを追加できません" }, 409);
-    const { repository, values } = c.req.valid("json");
+    const { repository, values, domain } = c.req.valid("json");
     try {
       const { source, preview } = await findService(repository);
       const missing = preview.inputs.filter((it) => it.required && !values[it.name]).map((it) => it.label);
@@ -61,7 +84,7 @@ export default (app: Hono<HonoEnv>) => {
       // KVにキャッシュされた古い内容が読まれないように、依頼ごとに異なるキーを使う
       const key = `${REQUEST_PREFIX}${source.id}:${crypto.randomUUID()}`;
       const inputs = Object.fromEntries(preview.inputs.flatMap(({ name }) => (values[name] ? [[name, values[name]]] : [])));
-      await c.env.KV.put(key, JSON.stringify({ source, values: inputs }), SECRET_OPTIONS);
+      await c.env.KV.put(key, JSON.stringify({ source, values: inputs, domain }), SECRET_OPTIONS);
       await c.env.UPDATER.notify(key);
       return c.json({ id: source.id, requested_at }, 202);
     } catch (e) {
@@ -133,12 +156,28 @@ export default (app: Hono<HonoEnv>) => {
     return c.json({ status: status && { ...status, name }, logs: logs.filter((it) => it !== null) }, 200);
   });
 
+  app.get("/api/services/:name/domains", requireAuth, async (c) => {
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、独自ドメインを変更できません" }, 409);
+    try {
+      return c.json({ domains: await c.env.UPDATER.getDomains(c.req.param("name")) }, 200);
+    } catch (e) {
+      console.error(e);
+      return c.json({ error: "独自ドメインを取得できませんでした。updaterが古い場合は、自動で更新された後に設定できます" }, 502);
+    }
+  });
+
+  app.post("/api/services/:name/domains", requireAuth, sValidator("json", domainSchema), (c) =>
+    changeDomain(c, (updater) => updater.addDomain(c.req.param("name"), c.req.valid("json").hostname)));
+
+  app.delete("/api/services/:name/domains/:hostname", requireAuth, (c) =>
+    changeDomain(c, (updater) => updater.removeDomain(c.req.param("name"), c.req.param("hostname"))));
+
   /** 追加の結果。完了していなければnullを返す */
   app.get("/api/services/installs/:id", requireAuth, async (c) => {
     const since = Number(c.req.query("since")) || 0;
-    const result = await c.env.KV.get<{ at: number; ok: boolean; name?: string; error?: string }>(`${RESULT_PREFIX}${c.req.param("id")}`, "json");
+    const result = await c.env.KV.get<{ at: number; ok: boolean; name?: string; error?: string; domain?: string; warning?: string }>(`${RESULT_PREFIX}${c.req.param("id")}`, "json");
     if (!result || result.at < since) return c.json({ result: null }, 200);
-    const { ok, name, error } = result;
-    return c.json({ result: { ok, ...(name && { manifest_id: name }), ...(error && { error }) } }, 200);
+    const { ok, name, error, domain, warning } = result;
+    return c.json({ result: { ok, ...(name && { manifest_id: name }), error, domain, warning } }, 200);
   });
 };

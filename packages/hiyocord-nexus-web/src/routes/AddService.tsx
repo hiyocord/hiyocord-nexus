@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
+import { DomainInput } from '../components/DomainInput';
 import { PermissionList } from '../components/PermissionList';
 import { ServiceInput } from '../components/ServiceInput';
 import { useFetch } from '../hooks/use-fetch';
@@ -10,7 +11,7 @@ type State =
   | { step: 'input' }
   | { step: 'confirm'; preview: ServicePreview }
   | { step: 'installing'; preview: ServicePreview }
-  | { step: 'done'; preview: ServicePreview; manifestId: string };
+  | { step: 'done'; preview: ServicePreview; manifestId: string; warning?: string };
 
 const POLL_MS = 5000;
 const TIMEOUT_MS = 10 * 60 * 1000;
@@ -20,6 +21,7 @@ export function AddService() {
   const [state, setState] = useState<State>({ step: 'input' });
   const [repository, setRepository] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
+  const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const client = useFetch();
@@ -39,13 +41,15 @@ export function AddService() {
     const { data, error } = await client.GET('/api/services/preview', { params: { query: { repository } } });
     if (!data) return setError(error?.error ?? FAILED);
     setValues({});
+    setDomain('');
     setState({ step: 'confirm', preview: data });
   });
 
   const install = (preview: ServicePreview) =>
     run(async () => {
+      const hostname = domain.trim();
       const { data, error } = await client.POST('/api/services', {
-        body: { repository: preview.repository, values },
+        body: { repository: preview.repository, values, ...(hostname && { domain: hostname }) },
       });
       if (!data) return setError(error?.error ?? FAILED);
       setValues({});
@@ -59,8 +63,17 @@ export function AddService() {
           .GET('/api/services/installs/{id}', { params: { path: { id: data.id }, query } })
           .catch(() => ({ data: undefined }));
         if (!status?.result) continue;
-        const { ok, manifest_id, error } = status.result;
-        if (ok && manifest_id) return setState({ step: 'done', preview, manifestId: manifest_id });
+        const { ok, manifest_id, error, warning = '' } = status.result;
+        if (ok && manifest_id) {
+          // 古いupdaterは、独自ドメインの指定を無視する
+          const isIgnored = hostname && !status.result.domain && !warning;
+          return setState({
+            step: 'done',
+            preview,
+            manifestId: manifest_id,
+            warning: isIgnored ? 'updaterが古いため、独自ドメインを割り当てられませんでした' : warning,
+          });
+        }
         setState({ step: 'confirm', preview });
         return setError(`追加できませんでした: ${error ?? '理由は不明です'}`);
       }
@@ -103,6 +116,7 @@ export function AddService() {
               onChange={(value) => setValues({ ...values, [input.name]: value })}
             />
           ))}
+          <DomainInput value={domain} onChange={setDomain} canBeEmpty />
           <div className="add-service-actions">
             <button disabled={busy}>追加する</button>
             <button type="button" className="add-service-secondary" disabled={busy} onClick={() => { setError(''); setState({ step: 'input' }); }}>
@@ -119,6 +133,9 @@ export function AddService() {
       {state.step === 'done' && (
         <>
           <p role="status">「{state.preview.name}」を追加しました。</p>
+          {state.warning && (
+            <p className="add-service-warning" role="alert">⚠️ {state.warning}。サービスの画面で、もう一度設定できます。</p>
+          )}
           <Link className="add-service-link" to={`/manifests/${state.manifestId}`}>サービスの詳細を見る</Link>
         </>
       )}

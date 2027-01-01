@@ -14,6 +14,10 @@ export type HonoEnv = {
       getSettings(name: string): Promise<{ inputs: (ServicePreview["inputs"][number] & { configured: boolean })[] }>;
       /** KVのkeyに書き込んだ値を設定する。permissionsを渡すと、設定した後に更新する */
       configure(name: string, key: string, permissions?: ServicePreview["permissions"]): Promise<unknown>;
+      /** サービスに割り当てた独自ドメインの一覧。古いupdaterにはない */
+      getDomains(name: string): Promise<string[]>;
+      addDomain(name: string, hostname: string): Promise<{ error?: string }>;
+      removeDomain(name: string, hostname: string): Promise<{ error?: string }>;
     };
     CF_VERSION_METADATA?: WorkerVersionMetadata;
     DISCORD_APPLICATION_ID: string;

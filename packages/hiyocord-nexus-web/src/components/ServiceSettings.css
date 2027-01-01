@@ -36,3 +36,25 @@
   opacity: 0.6;
   cursor: default;
 }
+
+.service-domains {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-domains li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.service-domains button {
+  margin: 0.25rem 0;
+  padding: 0.25rem 0.75rem;
+  color: #2c2f33;
+  background: white;
+  border: 1px solid #c4c9ce;
+}

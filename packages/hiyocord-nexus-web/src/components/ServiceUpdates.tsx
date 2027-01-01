@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFetch } from '../hooks/use-fetch';
 import { type AutoUpdateStatus, describeLog, describeStatus, type UpdateLog } from '../lib/auto-update';
 import { Consent } from './AutoUpdate';
+import { ServiceDomains } from './ServiceDomains';
 import { ServiceSettings } from './ServiceSettings';
 import './AutoUpdate.css';
 
@@ -117,6 +118,7 @@ export function ServiceUpdates({ name, onLoaded, onUpdated }: Props) {
         isUpdating={progress === 'updating'}
         onUpdateStarted={waitForUpdate}
       />
+      <ServiceDomains name={name} />
     </>
   );
 }
