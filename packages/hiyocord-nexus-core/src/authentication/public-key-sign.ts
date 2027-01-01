@@ -48,7 +48,7 @@ export const createSigningPayload = (
     `${method.toUpperCase()} ${host}${pathname}${search}`,
     ...SIGNED_HEADERS.map(key => `${key}:${values.get(key) ?? ''}`),
   ].join('\n');
-  return concatBuffers([new TextEncoder().encode(`${head}\n\n`), new Uint8Array(body ?? 0)]).buffer;
+  return concatBuffers([new TextEncoder().encode(`${head}\n\n`), new Uint8Array(body ?? new ArrayBuffer(0))]).buffer;
 };
 
 /**
