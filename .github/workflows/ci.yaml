@@ -6,9 +6,6 @@ on:
     paths-ignore:
       - "*.md"
 
-env:
-  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,60 +53,6 @@ jobs:
           key: dist-${{ github.sha }}
       - name: test
         run: npm run test
-
-  deploy:
-    needs:
-      - build
-      - test
-    runs-on: ubuntu-latest
-    if: github.ref_name == github.event.repository.default_branch
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - uses: actions/cache@v6
-        with:
-          path: "node_modules"
-          key: node_modules-${{ hashFiles('package-lock.json') }}
-      - uses: actions/cache/restore@v6
-        with:
-          path: packages/**/dist
-          key: dist-${{ github.sha }}
-      # KVのIDを省くと、既存のKVを確認できなかったときに新しいKVが作成されるため、明示する
-      - name: set environment
-        run: |
-          config=packages/hiyocord-nexus/dist/hiyocord_nexus/wrangler.json
-          jq -e '
-            if env.HIYOCORD_NEXUS_KV_ID == "" then error("HIYOCORD_NEXUS_KV_ID is not set") else . end
-            | .kv_namespaces |= map(if .binding == "KV" then .id = env.HIYOCORD_NEXUS_KV_ID else . end)
-            | .routes = [{ pattern: env.NEXUS_DOMAIN, custom_domain: true }]
-          ' "$config" > config.json
-          mv config.json "$config"
-        env:
-          HIYOCORD_NEXUS_KV_ID: ${{ vars.HIYOCORD_NEXUS_KV_ID }}
-          NEXUS_DOMAIN: nexus.hiyocord.org
-      - name: deploy
-        run: npm run deploy
-
-      - name: settings-secret
-        run: |
-          worker_name=hiyocord-nexus
-          npx wrangler secret list --name ${worker_name} > secret.json
-
-          # public keys
-          jq '.[] | if .name == "NEXUS_PUBLIC_KEY" then halt_error(1) else empty end' < secret.json && {
-            npx tsx generate-keypair.ts 2> /dev/null > secrets
-            jq -jr ".private_key" secrets | npx wrangler secret --name ${worker_name} put NEXUS_PRIVATE_KEY
-            jq -jr ".public_key" secrets | npx wrangler secret --name ${worker_name} put NEXUS_PUBLIC_KEY
-            jq -jr ".algorithm" secrets | npx wrangler secret --name ${worker_name} put NEXUS_SIGNATURE_ALGORITHM
-          } || true
-
-          # jwt secret
-          jq '.[] | if .name == "JWT_SECRET" then halt_error(1) else empty end' < secret.json && {
-            node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" \
-              | npx wrangler secret --name ${worker_name} put JWT_SECRET
-          } || true
 
   publish:
     needs:
