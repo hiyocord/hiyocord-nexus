@@ -109,22 +109,31 @@ export const ManifestDeleteService = async (ctx: ApplicationContext, manifestId:
 }
 
 /**
- * updaterが追加に失敗したサービスの、承認待ちのマニフェストを取り消す
- * 承認待ちならDiscordのコマンドは登録されていないので、KVから消すだけでよい
- * @returns updaterの許可がなければfalse。取り消すものがなければ、何もせずにtrue
+ * updaterがデプロイしたサービスのマニフェストを、承認済みとして登録する
+ * 利用者はサービスを追加するときに内容を確認しているので、更新で権限が変わった場合も承認を求めない
  */
-export const ManifestDiscardService = async (ctx: ApplicationContext, manifestId: string) => {
-  const kv = ctx.getManifestKv()
-  const permission = `updater:discard:${manifestId}`
-  if (!await kv.get(permission)) {
-    return false
-  }
-
+export const ManifestTrustedRegisterService = async (ctx: ApplicationContext, manifest: ManifestLatestVersion) => {
+  const manifestStore = ManifestStore(ctx)
   const approvalStore = ApprovalStore(ctx)
-  if ((await approvalStore.get(manifestId))?.status === 'pending') {
-    await ManifestStore(ctx).remove(manifestId)
-    await approvalStore.remove(manifestId)
+
+  const existing = await manifestStore.findById(manifest.id)
+  const current = existing ? await approvalStore.get(manifest.id) : null
+  // 利用者が却下したサービスは、更新されても却下のままにする。追加し直した場合は鍵が変わるので、承認済みになる
+  const isRejected = existing !== null && current?.status === 'rejected' && !hasIdentityChanged(existing, manifest)
+
+  await approvalStore.set(manifest.id, {
+    status: isRejected ? 'rejected' : 'approved',
+    updated_at: Date.now()
+  })
+  if (existing) {
+    await manifestStore.remove(manifest.id)
   }
-  await kv.delete(permission)
-  return true
+  await manifestStore.save(manifest)
+  if (!isRejected) {
+    await syncDiscordCommands(ctx, existing ?? manifest, manifest)
+  }
 }
+
+/** updaterが追加に失敗したサービスの登録を取り消す。登録がなければ何もしない */
+export const ManifestDiscardService = async (ctx: ApplicationContext, manifestId: string) =>
+  (await ManifestDeleteService(ctx, manifestId))?.()

@@ -2,10 +2,11 @@ import { Hono } from "hono"
 import { HonoEnv } from "../../types"
 import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types'
 import { createApplicationContext } from "../../application-context"
-import { ManifestRegisterService, ManifestDeleteService, ManifestDiscardService } from "../../usecase/manifest"
+import { ManifestRegisterService, ManifestDeleteService, ManifestDiscardService, ManifestTrustedRegisterService } from "../../usecase/manifest"
 import { ManifestApprovalService, ManifestRejectionService } from "../../usecase/manifest-approval"
 import { ManifestStore } from "../../infrastructure/manifest"
 import { ApprovalStore } from "../../infrastructure/approval"
+import { UpdaterRequestStore } from "../../infrastructure/updater-request"
 import { requireAuth } from "../../middlewares/auth"
 import { z } from 'zod'
 import { sValidator } from "@hono/standard-validator"
@@ -59,6 +60,11 @@ export default (app: Hono<HonoEnv>) => {
     const manifest = c.req.valid("json")
     const ctx = createApplicationContext(c)
 
+    // updaterが接続したサービスの登録は、updater以外から変更させない
+    if (ctx.getServiceBinding?.(manifest.id)) {
+      return c.json({ error: "This service is managed by the updater" }, 403)
+    }
+
     const registerDiscordCommands = await ManifestRegisterService(ctx, manifest)
 
     // Discordコマンド登録を同期実行
@@ -109,11 +115,41 @@ export default (app: Hono<HonoEnv>) => {
     return c.json({}, 200)
   })
 
-  // updater API: 追加に失敗したサービスの、承認待ちのマニフェストを取り消す
-  // ログインの代わりに、KVに書けるupdaterだけが置けるキーで確かめる
+  // updater API: updaterがデプロイしたサービスの登録
+  // 本文は受け取らず、updaterがKVに書き込んだマニフェストだけを登録する
+  app.post("/api/manifests/:id/register", async (c) => {
+    const id = c.req.param("id")
+    const ctx = createApplicationContext(c)
+    const requests = UpdaterRequestStore(ctx)
+    const key = `manifest:${id}:${c.req.query("sha256")}`
+
+    const content = await requests.get(key)
+    if (!content) {
+      return c.json({ error: "Not allowed" }, 403)
+    }
+    const manifest = schama.safeParse(JSON.parse(content))
+    if (!manifest.success || manifest.data.id !== id) {
+      return c.json({ error: "Invalid manifest" }, 400)
+    }
+
+    await ManifestTrustedRegisterService(ctx, manifest.data)
+    await requests.remove(key)
+    return c.json({}, 200)
+  })
+
+  // updater API: 追加に失敗したサービスの登録の取り消し
   app.post("/api/manifests/:id/discard", async (c) => {
-    const discarded = await ManifestDiscardService(createApplicationContext(c), c.req.param("id"))
-    return discarded ? c.json({}, 200) : c.json({ error: "Not allowed" }, 403)
+    const id = c.req.param("id")
+    const ctx = createApplicationContext(c)
+    const requests = UpdaterRequestStore(ctx)
+    const key = `discard:${id}`
+
+    if (!await requests.get(key)) {
+      return c.json({ error: "Not allowed" }, 403)
+    }
+    await ManifestDiscardService(ctx, id)
+    await requests.remove(key)
+    return c.json({}, 200)
   })
 
   // Web API: マニフェスト承認

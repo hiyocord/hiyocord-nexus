@@ -176,15 +176,15 @@ export function ManifestDetail() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {(!manifest.approval_status || manifest.approval_status === 'pending') && (
-            <>
-              <button onClick={handleApprove} className="btn btn-success">
-                承認
-              </button>
-              <button onClick={handleReject} className="btn btn-warning">
-                却下
-              </button>
-            </>
+          {manifest.approval_status !== 'approved' && (
+            <button onClick={handleApprove} className="btn btn-success">
+              承認
+            </button>
+          )}
+          {manifest.approval_status !== 'rejected' && (
+            <button onClick={handleReject} className="btn btn-warning">
+              却下
+            </button>
           )}
           <button onClick={handleDelete} className="btn btn-danger btn-delete">
             削除
