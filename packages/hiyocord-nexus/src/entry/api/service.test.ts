@@ -67,6 +67,19 @@ describe('service install', () => {
     expect(body.inputs).toEqual([{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true }]);
   });
 
+  it('asks only for the values the user can set', async () => {
+    files['https://github.com/someone/weather/releases/download/weather-stable/release.json'] = {
+      ...release,
+      inputs: [...release.inputs, { name: 'JWT_KEY', setup: true }, { name: 'TOKEN', setup: true, editable: true }],
+    };
+    expect((await preview()).body.inputs).toEqual([
+      expect.objectContaining({ name: 'API_KEY', required: true }),
+      { name: 'TOKEN', label: 'TOKEN', help: '', secret: false, required: false },
+    ]);
+    await call('/api/services', { ...request, values: { API_KEY: 'k', JWT_KEY: 'x', TOKEN: 't' } });
+    expect(JSON.parse([...data.values()][0]!).values).toEqual({ API_KEY: 'k', TOKEN: 't' });
+  });
+
   it.each(['https://evil.example/a/b', 'https://github.com/a', 'https://github.com/a/b/c', 'https://github.com/a/missing', ''])(
     'rejects %s',
     async (repository) => {
