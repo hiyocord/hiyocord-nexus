@@ -80,6 +80,10 @@
   gap: 1.5rem;
 }
 
+.add-service-section {
+  margin-top: 1.5rem;
+}
+
 .action-card {
   background: white;
   border: 2px solid #e3e5e8;

@@ -87,6 +87,14 @@ export function Home() {
         </Link>
       </div>
 
+      <div className="action-section add-service-section">
+        <Link to="/services/new" className="action-card">
+          <h3>サービスを追加</h3>
+          <p>公開されているサービスを、このCloudflareに配置します</p>
+          <span className="action-arrow">→</span>
+        </Link>
+      </div>
+
       <AutoUpdate />
     </div>
   );
