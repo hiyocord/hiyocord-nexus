@@ -33,11 +33,18 @@ const isAllowed = (manifest: ManifestLatestVersion, method: string, endpoint: st
  */
 export const DiscordApiProxyService = async (ctx: ApplicationContext, request: Request, manifestId: string) => {
   const manifest = await ManifestStore(ctx).findById(manifestId)
-  const endpoint = new URL(request.url).pathname.substring(PROXY_PREFIX.length)
+  const url = new URL(request.url)
+  // ルーティングのゆらぎに備え、プレフィックスを満たさないパスは拒否する
+  if (!url.pathname.startsWith(`${PROXY_PREFIX}/`)) {
+    console.error(`Discord API not permitted: ${manifestId} ${request.method} ${url.pathname}`)
+    return null;
+  }
+  const endpoint = url.pathname.substring(PROXY_PREFIX.length)
 
   if(!manifest || !isAllowed(manifest, request.method, endpoint)) {
     console.error(`Discord API not permitted: ${manifestId} ${request.method} ${endpoint}`)
     return null;
   }
-  return await DiscordApiRepository(ctx).client(request)
+  // 許可判定に使ったendpointをそのまま転送先に使う(再計算でパスや宛先がずれるのを防ぐ)
+  return await DiscordApiRepository(ctx).client(request, `${endpoint}${url.search}`)
 }

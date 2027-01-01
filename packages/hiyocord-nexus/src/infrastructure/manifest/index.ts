@@ -77,6 +77,46 @@ export const ManifestStore = (ctx: ApplicationContext) => {
     return manifests
   }
 
+  // Manifestが占有するインタラクションのインデックスキーを列挙する
+  const indexKeys = (manifest: ManifestLatestVersion): string[] => {
+    const keys: string[] = []
+    for (const cmd of manifest.application_commands.global) {
+      keys.push(`cmd:global:${cmd.name}`)
+    }
+    for (const cmd of manifest.application_commands.guild) {
+      for (const guildId of cmd.guild_id) {
+        keys.push(`cmd:guild:${guildId}:${cmd.name}`)
+      }
+    }
+    for (const customId of manifest.message_component_ids ?? []) {
+      keys.push(`component:${customId}`)
+    }
+    for (const customId of manifest.modal_submit_ids ?? []) {
+      keys.push(`modal:${customId}`)
+    }
+    return keys
+  }
+
+  /**
+   * 他サービスが既に占有しているインデックスキーを返す。
+   * コマンド名やcustom_idの横取り(別サービスのインタラクションを自分に向ける)を防ぐために使う。
+   * @returns 衝突したキー。自分自身(同一id)が占有するキーは衝突に含めない
+   */
+  const findConflicts = async (manifest: ManifestLatestVersion): Promise<string[]> => {
+    const migrated = migrateManifest([manifest])[0]
+    if (!migrated) {
+      return []
+    }
+    const conflicts: string[] = []
+    for (const key of indexKeys(migrated)) {
+      const owner = await kv.get(key, "text")
+      if (owner && owner !== migrated.id) {
+        conflicts.push(key)
+      }
+    }
+    return conflicts
+  }
+
   const save = async (manifest: ManifestLatestVersion) => {
     const migrated = migrateManifest([manifest])[0]
     if (!migrated) {
@@ -87,29 +127,16 @@ export const ManifestStore = (ctx: ApplicationContext) => {
     // 1. Manifest本体を保存
     await kv.put(`manifest:${migrated.id}`, JSON.stringify(migrated))
 
-    // 2. グローバルコマンドインデックスを更新
-    for (const cmd of migrated.application_commands.global) {
-      await kv.put(`cmd:global:${cmd.name}`, migrated.id)
-    }
-
-    // 3. ギルドコマンドインデックスを更新
-    for (const cmd of migrated.application_commands.guild) {
-      for (const guildId of cmd.guild_id) {
-        await kv.put(`cmd:guild:${guildId}:${cmd.name}`, migrated.id)
+    // 2. インデックスを更新。別サービスが占有するキーは上書きしない(横取り防止)
+    for (const key of indexKeys(migrated)) {
+      const owner = await kv.get(key, "text")
+      if (owner && owner !== migrated.id) {
+        continue
       }
+      await kv.put(key, migrated.id)
     }
 
-    // 4. Message Componentインデックスを更新
-    for (const customId of migrated.message_component_ids ?? []) {
-      await kv.put(`component:${customId}`, migrated.id)
-    }
-
-    // 5. Modal Submitインデックスを更新
-    for (const customId of migrated.modal_submit_ids ?? []) {
-      await kv.put(`modal:${customId}`, migrated.id)
-    }
-
-    // 6. Manifestリストを更新
+    // 3. Manifestリストを更新
     const manifestIds = await kv.get("manifests", "json") as string[] | null ?? []
     if (!manifestIds.includes(migrated.id)) {
       manifestIds.push(migrated.id)
@@ -125,32 +152,19 @@ export const ManifestStore = (ctx: ApplicationContext) => {
     }
 
     // 操作順序: インデックス削除→Manifest削除
-    // 2. グローバルコマンドインデックスを削除
-    for (const cmd of manifest.application_commands.global) {
-      await kv.delete(`cmd:global:${cmd.name}`)
-    }
-
-    // 3. ギルドコマンドインデックスを削除
-    for (const cmd of manifest.application_commands.guild) {
-      for (const guildId of cmd.guild_id) {
-        await kv.delete(`cmd:guild:${guildId}:${cmd.name}`)
+    // 2. インデックスを削除。自分が占有するキーだけ削除する(他サービスのキーを巻き込まない)
+    for (const key of indexKeys(manifest)) {
+      const owner = await kv.get(key, "text")
+      if (owner && owner !== id) {
+        continue
       }
+      await kv.delete(key)
     }
 
-    // 4. Message Componentインデックスを削除
-    for (const customId of manifest.message_component_ids ?? []) {
-      await kv.delete(`component:${customId}`)
-    }
-
-    // 5. Modal Submitインデックスを削除
-    for (const customId of manifest.modal_submit_ids ?? []) {
-      await kv.delete(`modal:${customId}`)
-    }
-
-    // 6. Manifest本体を削除
+    // 3. Manifest本体を削除
     await kv.delete(`manifest:${id}`)
 
-    // 7. Manifestリストから削除
+    // 4. Manifestリストから削除
     const manifestIds = await kv.get("manifests", "json") as string[] | null ?? []
     const filteredIds = manifestIds.filter(manifestId => manifestId !== id)
     await kv.put("manifests", JSON.stringify(filteredIds))
@@ -162,6 +176,7 @@ export const ManifestStore = (ctx: ApplicationContext) => {
     findById,
     findByInteraction,
     findAll,
+    findConflicts,
     save,
     remove
   }

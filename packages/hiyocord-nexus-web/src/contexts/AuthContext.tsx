@@ -51,8 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = () => {
-    const origin = window.location.origin;
-    window.location.href = `/api/auth/discord/authorize?origin=${encodeURIComponent(origin)}`;
+    // redirect_uriとstateはサーバー側で決めるため、ここではパラメータを渡さない
+    window.location.href = '/api/auth/discord/authorize';
   };
 
   const logout = async () => {

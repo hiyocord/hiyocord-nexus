@@ -75,6 +75,19 @@ describe('manifest registration', () => {
     expect(approval()).toBeUndefined();
   });
 
+  it('refuses a registration that claims another service\'s identifier', async () => {
+    data.set('updater:manifest:first:h1', JSON.stringify(createManifest({ id: 'first', message_component_ids: ['shared'] })));
+    expect(await post('/api/manifests/first/register?sha256=h1')).toBe(200);
+
+    data.set('updater:manifest:second:h2', JSON.stringify(createManifest({ id: 'second', message_component_ids: ['shared'] })));
+    expect(await post('/api/manifests/second/register?sha256=h2')).toBe(409);
+    // 横取りは登録されず、依頼も消費される(再試行ループにしない)
+    expect(data.get('manifest:second')).toBeUndefined();
+    expect(data.get('updater:manifest:second:h2')).toBeUndefined();
+    // 元の所有者は保たれる
+    expect(data.get('component:shared')).toBe('first');
+  });
+
   it('discards a registration only with the permission of the updater', async () => {
     data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest()));
     await post(`/api/manifests/${ID}/register?sha256=abc`);

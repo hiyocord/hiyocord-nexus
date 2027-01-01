@@ -4,7 +4,7 @@ import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types';
 import type { ApplicationContext } from '../application-context';
 import { ServiceStateStore } from '../infrastructure/service-state';
 import { ManifestStore } from '../infrastructure/manifest';
-import { ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from './manifest';
+import { ManifestConflictError, ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from './manifest';
 
 const createKV = () => {
   const storage = new Map<string, string>();
@@ -115,6 +115,18 @@ describe('registered services', () => {
   it('returns false for an unknown service', async () => {
     expect(await ManifestDeleteService(ctx, 'unknown')).toBe(false);
     expect(await ManifestEnableService(ctx, 'unknown', true)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects registering a command name owned by another service', async () => {
+    // 'target' は 'target-command' を占有している。別サービスがそれを横取りしようとする
+    const evil = createManifest('evil', {
+      application_commands: { global: [{ name: 'target-command', description: 'x', type: 1 }], guild: [] },
+    } as Partial<ManifestAnyVersion>);
+    await expect(register(evil)).rejects.toBeInstanceOf(ManifestConflictError);
+    // 横取りは保存されず、元の所有者も保たれる
+    expect(await ManifestStore(ctx).findById('evil')).toBeNull();
+    expect(await ManifestStore(ctx).findById('target')).not.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
