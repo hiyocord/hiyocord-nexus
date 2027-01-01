@@ -44,6 +44,8 @@ paths:
           description: "ok"
         '400':
           description: "Invalid input data"
+        '403':
+          description: "The service is managed by the updater"
         default:
           description: "Server error"
 
@@ -125,8 +127,36 @@ paths:
         default:
           description: "Server error"
 
+  /api/manifests/{id}/register:
+    description: "Register the manifest of a service deployed by the updater"
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Manifest ID"
+      - name: sha256
+        in: query
+        required: true
+        schema:
+          type: string
+        description: "SHA-256 of the manifest in KV"
+    post:
+      summary: "Register and approve manifest"
+      description: "Registers the manifest in the KV key `updater:manifest:{id}:{sha256}`, which only the updater writes"
+      responses:
+        '200':
+          description: "Registered. It is approved unless the user has rejected the service"
+        '400':
+          description: "Invalid manifest"
+        '403':
+          description: "Not permitted by the updater"
+        default:
+          description: "Server error"
+
   /api/manifests/{id}/discard:
-    description: "Discard the pending manifest of a service that the updater failed to install"
+    description: "Discard the manifest of a service that the updater failed to install"
     parameters:
       - name: id
         in: path
@@ -135,8 +165,8 @@ paths:
           type: string
         description: "Manifest ID"
     post:
-      summary: "Discard pending manifest"
-      description: "Requires the KV key `updater:discard:{id}`, which only the updater writes. Approved manifests are kept"
+      summary: "Discard manifest"
+      description: "Requires the KV key `updater:discard:{id}`, which only the updater writes"
       responses:
         '200':
           description: "Discarded, or nothing to discard"

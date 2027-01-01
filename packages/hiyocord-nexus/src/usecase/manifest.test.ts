@@ -4,7 +4,7 @@ import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types';
 import type { ApplicationContext } from '../application-context';
 import { ApprovalStore } from '../infrastructure/approval';
 import { ManifestStore } from '../infrastructure/manifest';
-import { ManifestDeleteService, ManifestDiscardService, ManifestRegisterService } from './manifest';
+import { ManifestDeleteService, ManifestRegisterService, ManifestTrustedRegisterService } from './manifest';
 import { ManifestApprovalService, ManifestRejectionService } from './manifest-approval';
 
 const createKV = () => {
@@ -116,42 +116,30 @@ describe('ManifestRegisterService', () => {
     ]]);
   });
 
-  describe('ManifestDiscardService', () => {
-    const permit = (id: string) => ctx.getManifestKv().put(`updater:discard:${id}`, '1');
-    const exists = async (id: string) => (await ManifestStore(ctx).findById(id)) !== null;
+  describe('ManifestTrustedRegisterService', () => {
+    const permissions = [{ type: 'DISCORD_BOT' }] as ManifestAnyVersion['permissions'];
 
-    it('removes a pending manifest without touching Discord commands', async () => {
-      await permit('target');
-      expect(await ManifestDiscardService(ctx, 'target')).toBe(true);
-      expect(await exists('target')).toBe(false);
-      expect(await status('target')).toBeUndefined();
-      expect(await exists('other')).toBe(true);
-      expect(fetchMock).not.toHaveBeenCalled();
+    it('approves a new service and registers its commands', async () => {
+      await ManifestTrustedRegisterService(ctx, createManifest('service'));
+      expect(await status('service')).toBe('approved');
+      expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual([expect.objectContaining({ name: 'service-command' })]);
     });
 
-    it('requires the permission left by the updater, which can be used once', async () => {
-      expect(await ManifestDiscardService(ctx, 'target')).toBe(false);
-      await permit('other');
-      expect(await ManifestDiscardService(ctx, 'target')).toBe(false);
-      expect(await exists('target')).toBe(true);
-
-      await ManifestDiscardService(ctx, 'other');
-      await register(createManifest('other'));
-      expect(await ManifestDiscardService(ctx, 'other')).toBe(false);
-      expect(await exists('other')).toBe(true);
-    });
-
-    it('keeps an approved manifest', async () => {
-      await approve('target');
-      await permit('target');
-      expect(await ManifestDiscardService(ctx, 'target')).toBe(true);
-      expect(await exists('target')).toBe(true);
+    it.each([['approved'], ['pending']] as const)('approves changed permissions of an %s service', async (before) => {
+      await ApprovalStore(ctx).set('target', { status: before, updated_at: 0 });
+      await ManifestTrustedRegisterService(ctx, createManifest('target', { permissions }));
       expect(await status('target')).toBe('approved');
+      expect((await ManifestStore(ctx).findById('target'))?.permissions).toEqual(permissions);
     });
 
-    it('succeeds when nothing was registered', async () => {
-      await permit('missing');
-      expect(await ManifestDiscardService(ctx, 'missing')).toBe(true);
+    it('keeps a rejected service rejected until it is installed again', async () => {
+      await ApprovalStore(ctx).set('target', { status: 'rejected', updated_at: 0 });
+      await ManifestTrustedRegisterService(ctx, createManifest('target', { permissions }));
+      expect(await status('target')).toBe('rejected');
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await ManifestTrustedRegisterService(ctx, createManifest('target', { public_key: 'new-key' }));
+      expect(await status('target')).toBe('approved');
     });
   });
 

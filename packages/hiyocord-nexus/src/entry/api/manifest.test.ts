@@ -1,0 +1,91 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Hono } from 'hono';
+import type { HonoEnv } from '../../types';
+import manifest from './manifest';
+
+const ID = 'nexus-weather';
+const createManifest = (override: object = {}) => ({
+  id: ID,
+  name: 'weather',
+  version: '1.0.0',
+  base_url: 'https://weather.example',
+  application_commands: { global: [], guild: [] },
+  message_component_ids: [],
+  modal_submit_ids: [],
+  permissions: [],
+  signature_algorithm: 'ed25519',
+  public_key: 'key',
+  ...override,
+});
+
+describe('manifest registration', () => {
+  let data: Map<string, string>;
+
+  beforeEach(() => {
+    data = new Map();
+    vi.stubGlobal('fetch', async () => new Response('[]'));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const post = async (path: string, body?: object) => {
+    const app = new Hono<HonoEnv>();
+    manifest(app);
+    const KV = {
+      get: async (key: string, type?: string) => {
+        const value = data.get(key) ?? null;
+        return type === 'json' && value ? JSON.parse(value) : value;
+      },
+      put: async (key: string, value: string) => void data.set(key, value),
+      delete: async (key: string) => void data.delete(key),
+    };
+    const res = await app.request(
+      path,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) },
+      { KV, SERVICE_NEXUS_WEATHER: {}, DISCORD_APPLICATION_ID: 'app', DISCORD_BOT_TOKEN: 'token' }
+    );
+    return res.status;
+  };
+  const approval = (id = ID) => JSON.parse(data.get(`approval:${id}`) ?? 'null')?.status;
+
+  it.each([ID, 'nexus_weather', 'NEXUS-WEATHER'])('refuses %s, which is managed by the updater, from anyone else', async (id) => {
+    expect(await post('/api/manifests', createManifest({ id }))).toBe(403);
+    expect(data.size).toBe(0);
+  });
+
+  it('still accepts other services as pending', async () => {
+    expect(await post('/api/manifests', createManifest({ id: 'other' }))).toBe(200);
+    expect(approval('other')).toBe('pending');
+  });
+
+  it('registers only what the updater left, once', async () => {
+    expect(await post(`/api/manifests/${ID}/register?sha256=abc`, createManifest())).toBe(403);
+    data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest()));
+    expect(await post(`/api/manifests/${ID}/register?sha256=abc`, createManifest({ public_key: 'attacker' }))).toBe(200);
+    expect(approval()).toBe('approved');
+    expect(JSON.parse(data.get(`manifest:${ID}`)!).public_key).toBe('key');
+    expect(await post(`/api/manifests/${ID}/register?sha256=abc`)).toBe(403);
+  });
+
+  it.each([['another id', { id: 'other' }], ['a missing field', { public_key: undefined }]])('refuses %s', async (_, override) => {
+    data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest(override)));
+    expect(await post(`/api/manifests/${ID}/register?sha256=abc`)).toBe(400);
+    expect(approval()).toBeUndefined();
+  });
+
+  it('discards a registration only with the permission of the updater', async () => {
+    data.set(`updater:manifest:${ID}:abc`, JSON.stringify(createManifest()));
+    await post(`/api/manifests/${ID}/register?sha256=abc`);
+    expect(await post(`/api/manifests/${ID}/discard`)).toBe(403);
+    expect(approval()).toBe('approved');
+
+    data.set(`updater:discard:${ID}`, '1');
+    expect(await post(`/api/manifests/${ID}/discard`)).toBe(200);
+    expect(data.get(`manifest:${ID}`)).toBeUndefined();
+    expect(approval()).toBeUndefined();
+
+    data.set(`updater:discard:${ID}`, '1');
+    expect(await post(`/api/manifests/${ID}/discard`)).toBe(200);
+  });
+});

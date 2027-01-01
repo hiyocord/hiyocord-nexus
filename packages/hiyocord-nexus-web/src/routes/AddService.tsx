@@ -91,7 +91,7 @@ export function AddService() {
         <form onSubmit={install(state.preview)} autoComplete="off">
           <Summary preview={state.preview} />
           <p className="add-service-warning">
-            ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
+            ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。更新で権限が変わる場合も、確認は行われません。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
           </p>
           {state.preview.inputs.map(({ name, label, help, secret, required }) => (
             <div key={name}>
@@ -121,8 +121,8 @@ export function AddService() {
 
       {state.step === 'done' && (
         <>
-          <p role="status">「{state.preview.name}」を追加しました。内容を確認して承認すると、利用できるようになります。</p>
-          <Link className="add-service-link" to={`/manifests/${state.manifestId}`}>承認する</Link>
+          <p role="status">「{state.preview.name}」を追加しました。</p>
+          <Link className="add-service-link" to={`/manifests/${state.manifestId}`}>サービスの詳細を見る</Link>
         </>
       )}
     </div>
