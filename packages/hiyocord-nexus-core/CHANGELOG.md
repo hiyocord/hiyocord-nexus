@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-core
 
+## 0.8.5
+
+### Patch Changes
+
+- [#213](https://github.com/hiyocord/hiyocord-nexus/pull/213) [`c220847`](https://github.com/hiyocord/hiyocord-nexus/commit/c22084759b82ae51b5a99bf025a4e77264da48d0) Thanks [@kurages](https://github.com/kurages)! - `createDiscordApiProxy` と `createNexusFetch` が送信前にエラーになる問題と、`useNexusFetch` が使うプロキシのURLを修正。`useNexusFetch` には環境変数 `HIYOCORD_MANIFEST_ID` が必要
+
 ## 0.8.4
 
 ### Patch Changes
