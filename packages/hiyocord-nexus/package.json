@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "main": "dist/index.js",
+  "healthPath": "/.well-known/nexus-health",
   "scripts": {
     "start": "vite dev",
     "build": "vite build",

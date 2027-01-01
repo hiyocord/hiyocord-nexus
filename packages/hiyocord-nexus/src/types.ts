@@ -1,9 +1,10 @@
-import type { KVNamespace } from '@cloudflare/workers-types';
+import type { KVNamespace, WorkerVersionMetadata } from '@cloudflare/workers-types';
 import { Hono } from "hono";
 
 export type HonoEnv = {
   Bindings: {
     KV: KVNamespace;
+    CF_VERSION_METADATA?: WorkerVersionMetadata;
     DISCORD_APPLICATION_ID: string;
     DISCORD_BOT_TOKEN: string;
     DISCORD_CLIENT_SECRET: string;

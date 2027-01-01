@@ -138,6 +138,23 @@ paths:
         default:
           description: "Server error"
 
+  /.well-known/nexus-health:
+    description: "Endpoint for the updater to check that a deployed version works"
+    get:
+      responses:
+        '200':
+          description: "Nexus is configured and responding"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NexusHealth'
+        '503':
+          description: "Required settings are missing"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NexusHealth'
+
   /api/auth/discord/authorize:
     description: "Discord OAuth2 authorization redirect endpoint"
     get:
@@ -249,6 +266,21 @@ paths:
 
 components:
   schemas:
+    NexusHealth:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: "Whether all required settings are present"
+        version_id:
+          type: string
+          description: "Cloudflare Worker version ID that handled the request"
+        version:
+          type: string
+          description: "Release version set by the manager or updater"
+      required:
+        - ok
+
     NexusPublicKey:
       type: object
       properties:
