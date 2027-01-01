@@ -1,5 +1,17 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.9.0
+
+### Minor Changes
+
+- [#241](https://github.com/hiyocord/hiyocord-nexus/pull/241) [`5c60d4c`](https://github.com/hiyocord/hiyocord-nexus/commit/5c60d4c4c2d08d67f089afba59fdd3c53b6f8747) Thanks [@kurages](https://github.com/kurages)! - サービスの画面に、定期実行を待たずに更新するボタンと更新ログを追加し、`Version` にサービスのバージョンを表示する。自動更新の状態は、ホームからアップデーター画面に移動する
+
+### Patch Changes
+
+- Updated dependencies [[`5c60d4c`](https://github.com/hiyocord/hiyocord-nexus/commit/5c60d4c4c2d08d67f089afba59fdd3c53b6f8747)]:
+  - @hiyocord/hiyocord-nexus-types@0.10.0
+  - @hiyocord/hiyocord-nexus-core@0.9.3
+
 ## 0.8.0
 
 ### Minor Changes
