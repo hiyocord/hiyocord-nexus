@@ -27,8 +27,13 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: build
         run: npm run build
-      - name: check release artifact
-        run: node scripts/release/pack.mjs packages/hiyocord-nexus "$RUNNER_TEMP/release"
+      - name: pack release artifact
+        run: node scripts/release/pack.mjs packages/hiyocord-nexus release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
       - uses: actions/cache/save@v6
         with:
           path: packages/**/dist
@@ -89,3 +94,31 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 公開していないバージョンであれば、GitHub Releasesで配布する。利用者のupdaterは、タグから新しいバージョンの有無を判定する
+  # 書き込み権限を依存パッケージのコードに渡さないため、npm installを実行しないジョブに分ける
+  release:
+    needs:
+      - build
+      - test
+    runs-on: ubuntu-latest
+    if: github.ref_name == github.event.repository.default_branch
+    concurrency: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: release if the version is new
+        run: |
+          tag=$(jq -r '"\(.id)@\(.version)"' release/release.json)
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already released"
+          else
+            gh release create "$tag" release/* --title "$tag" --target "$GITHUB_SHA" --generate-notes --latest=false
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

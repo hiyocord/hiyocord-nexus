@@ -14,14 +14,14 @@ KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiy
 
 ## 成果物の配布
 
-[release](../../.github/workflows/release.yaml)ワークフローを手動で実行すると、`package.json` のバージョンで `hiyocord-nexus@<バージョン>` のGitHub Releaseを作成する。
+changesetsが作成する `Version Packages` のPRをマージすると、[CI](../../.github/workflows/ci.yaml)が `hiyocord-nexus@<バージョン>` のGitHub Releaseを作成する。
 
 | ファイル | 内容 |
 |---|---|
 | `bundle.tar.gz` | `worker/`(Workerのコード)と `assets/`(管理画面) |
 | `release.json` | バージョン、Workerの設定、`bundle.tar.gz` のSHA-256 |
 
-同時に、`hiyocord-nexus-stable` のReleaseの `release.json` を更新する。利用者のupdaterは、配布中のReleaseを参照して新しいバージョンの有無を判定する。
+利用者のupdaterは、このReleaseのタグを参照して、新しいバージョンの有無を判定する。
 
 updaterは、新しいバージョンに切り替える前に `/.well-known/nexus-health` にアクセスし、必要な設定が揃っていることと、応答したバージョンを確認する。
 
