@@ -381,4 +381,56 @@ describe('ManifestStore', () => {
       await expect(store.findByInteraction(interaction)).rejects.toThrow('unknown interaction type');
     });
   });
+
+  describe('identifier ownership (save / remove / findConflicts)', () => {
+    const withIds = (id: string): ManifestAnyVersion => {
+      const m = createBasicManifest(id);
+      m.application_commands.global = [
+        { name: `${id}-cmd`, description: 'x', type: ApplicationCommandType.ChatInput },
+      ];
+      m.message_component_ids = [`${id}-btn`];
+      m.modal_submit_ids = [`${id}-modal`];
+      return m;
+    };
+
+    it('writes ownership indexes on save', async () => {
+      const kv = createMockKV();
+      const store = ManifestStore(createMockContext(kv));
+      await store.save(withIds('a'));
+      expect(await kv.get('cmd:global:a-cmd')).toBe('a');
+      expect(await kv.get('component:a-btn')).toBe('a');
+      expect(await kv.get('modal:a-modal')).toBe('a');
+    });
+
+    it('does not overwrite an index owned by another service', async () => {
+      const kv = createMockKV();
+      const store = ManifestStore(createMockContext(kv));
+      await store.save(withIds('a'));
+      const b = withIds('b');
+      b.message_component_ids = ['a-btn']; // 別サービスのcustom_idを横取りしようとする
+      await store.save(b);
+      expect(await kv.get('component:a-btn')).toBe('a'); // 元の所有者のまま
+    });
+
+    it('findConflicts reports indexes owned by others but not its own', async () => {
+      const kv = createMockKV();
+      const store = ManifestStore(createMockContext(kv));
+      await store.save(withIds('a'));
+      const b = withIds('b');
+      b.message_component_ids = ['a-btn', 'b-btn'];
+      expect(await store.findConflicts(b)).toEqual(['component:a-btn']);
+      expect(await store.findConflicts(withIds('a'))).toEqual([]);
+    });
+
+    it('remove deletes only indexes it still owns', async () => {
+      const kv = createMockKV();
+      const store = ManifestStore(createMockContext(kv));
+      await store.save(withIds('b'));
+      // レースや破損で、bのマニフェストが指すキーを別サービスが占有した状況を再現
+      await kv.put('component:b-btn', 'a');
+      await store.remove('b');
+      expect(await kv.get('component:b-btn')).toBe('a'); // 他サービスの所有は消さない
+      expect(await kv.get('modal:b-modal')).toBeNull(); // 自分の所有は消す
+    });
+  });
 });

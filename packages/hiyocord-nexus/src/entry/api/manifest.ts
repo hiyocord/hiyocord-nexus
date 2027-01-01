@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { HonoEnv } from "../../types"
 import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types'
 import { createApplicationContext } from "../../application-context"
-import { ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from "../../usecase/manifest"
+import { ManifestConflictError, ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from "../../usecase/manifest"
 import { ManifestStore } from "../../infrastructure/manifest"
 import { ServiceStateStore } from "../../infrastructure/service-state"
 import { UpdaterRequestStore } from "../../infrastructure/updater-request"
@@ -82,7 +82,16 @@ export default (app: Hono<HonoEnv>) => {
       return c.json({ error: "Invalid manifest" }, 400)
     }
 
-    await ManifestRegisterService(ctx, manifest.data)
+    try {
+      await ManifestRegisterService(ctx, manifest.data)
+    } catch (e) {
+      if (e instanceof ManifestConflictError) {
+        // 別サービスのコマンド名やcustom_idを横取りする登録は拒否する。依頼は消費して再試行ループを避ける
+        await requests.remove(key)
+        return c.json({ error: "Identifier conflict", conflicts: e.conflicts }, 409)
+      }
+      throw e
+    }
     await requests.remove(key)
     return c.json({}, 200)
   })
