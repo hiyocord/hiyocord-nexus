@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { HonoEnv } from "../../types"
 import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types'
 import { createApplicationContext } from "../../application-context"
-import { ManifestRegisterService, ManifestDeleteService } from "../../usecase/manifest"
+import { ManifestRegisterService, ManifestDeleteService, ManifestDiscardService } from "../../usecase/manifest"
 import { ManifestApprovalService, ManifestRejectionService } from "../../usecase/manifest-approval"
 import { ManifestStore } from "../../infrastructure/manifest"
 import { ApprovalStore } from "../../infrastructure/approval"
@@ -107,6 +107,13 @@ export default (app: Hono<HonoEnv>) => {
     await registerDiscordCommands()
 
     return c.json({}, 200)
+  })
+
+  // updater API: 追加に失敗したサービスの、承認待ちのマニフェストを取り消す
+  // ログインの代わりに、KVに書けるupdaterだけが置けるキーで確かめる
+  app.post("/api/manifests/:id/discard", async (c) => {
+    const discarded = await ManifestDiscardService(createApplicationContext(c), c.req.param("id"))
+    return discarded ? c.json({}, 200) : c.json({ error: "Not allowed" }, 403)
   })
 
   // Web API: マニフェスト承認

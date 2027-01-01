@@ -125,6 +125,26 @@ paths:
         default:
           description: "Server error"
 
+  /api/manifests/{id}/discard:
+    description: "Discard the pending manifest of a service that the updater failed to install"
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Manifest ID"
+    post:
+      summary: "Discard pending manifest"
+      description: "Requires the KV key `updater:discard:{id}`, which only the updater writes. Approved manifests are kept"
+      responses:
+        '200':
+          description: "Discarded, or nothing to discard"
+        '403':
+          description: "Not permitted by the updater"
+        default:
+          description: "Server error"
+
   /api/services/preview:
     description: "Inspect a service published on GitHub before installing it"
     get:

@@ -202,3 +202,24 @@ export const ManifestDeleteService = async (ctx: ApplicationContext, manifestId:
     await Promise.all(req)
   }
 }
+
+/**
+ * updaterが追加に失敗したサービスの、承認待ちのマニフェストを取り消す
+ * 承認待ちならDiscordのコマンドは登録されていないので、KVから消すだけでよい
+ * @returns updaterの許可がなければfalse。取り消すものがなければ、何もせずにtrue
+ */
+export const ManifestDiscardService = async (ctx: ApplicationContext, manifestId: string) => {
+  const kv = ctx.getManifestKv()
+  const permission = `updater:discard:${manifestId}`
+  if (!await kv.get(permission)) {
+    return false
+  }
+
+  const approvalStore = ApprovalStore(ctx)
+  if ((await approvalStore.get(manifestId))?.status === 'pending') {
+    await ManifestStore(ctx).remove(manifestId)
+    await approvalStore.remove(manifestId)
+  }
+  await kv.delete(permission)
+  return true
+}
