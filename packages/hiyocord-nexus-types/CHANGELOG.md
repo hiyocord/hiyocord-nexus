@@ -1,5 +1,13 @@
 # @hiyocord/hiyocord-nexus-types
 
+## 0.6.0
+
+### Minor Changes
+
+- [#227](https://github.com/hiyocord/hiyocord-nexus/pull/227) [`daf9759`](https://github.com/hiyocord/hiyocord-nexus/commit/daf97590f71e609fc0146e19cbf604dcd8d6c837) Thanks [@kurages](https://github.com/kurages)! - updaterが追加に失敗したサービスの、承認待ちのマニフェストを取り消せるようにする
+
+- [#226](https://github.com/hiyocord/hiyocord-nexus/pull/226) [`64dc89e`](https://github.com/hiyocord/hiyocord-nexus/commit/64dc89eb856e8c814989dd6f6464d41b02cb521c) Thanks [@kurages](https://github.com/kurages)! - 成果物の署名を廃止し、サービスの取得元をIDとリポジトリで指定する
+
 ## 0.5.5
 
 ### Patch Changes
