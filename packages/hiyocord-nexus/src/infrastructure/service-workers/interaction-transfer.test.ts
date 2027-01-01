@@ -28,7 +28,7 @@ describe('interaction transfer', () => {
     const request = bound.mock.calls[0]![0];
     expect(request.url).toBe('https://service.example/interactions');
     const body = await request.clone().arrayBuffer();
-    expect(await verifyRequest('ed25519', publicKey, Object.fromEntries(request.headers), body)).toBe(true);
+    expect(await verifyRequest('ed25519', publicKey, request, Object.fromEntries(request.headers), body)).toBe(true);
   });
 
   it('uses HTTP for services hosted elsewhere', async () => {

@@ -19,41 +19,43 @@ const concatBuffers = (buffers: Uint8Array[]) => {
   return result;
 };
 
-/**
- * Canonicalize headers for signature
- * - Convert keys to lowercase
- * - Sort alphabetically
- * - Exclude signature-related and cloudflare headers
- * - Format as "key:value\n"
- */
-export const canonicalizeHeaders = (headers: Record<string, string>): string => {
-  return Object.keys(headers)
-    .map(key => ({ key: key.toLowerCase(), value: headers[key] }))
-    .sort((a, b) => {
-      if (a.key > b.key) return 1;
-      if (a.key < b.key) return -1;
-      return 0;
-    })
-    .filter(it => ["x-hiyocord-timestamp", "x-hiyocord-algorithm", "x-signature-ed25519", "x-signature-timestamp"].includes(it.key))
-    .map(it => `${it.key}:${it.value}`)
-    .join('\n');
-};
+/** Headers covered by the signature */
+const SIGNED_HEADERS = [
+  'x-hiyocord-algorithm',
+  'x-hiyocord-manifest-id',
+  'x-hiyocord-timestamp',
+  'x-signature-ed25519',
+  'x-signature-timestamp',
+];
+
+/** What the request does. A `Request` can be passed as is */
+export type RequestTarget = Pick<Request, 'method' | 'url'>;
 
 /**
- * Create signing payload from headers and body
+ * Create signing payload from target, headers and body
+ *
+ * The target is included so that a signature cannot be reused for another operation or another service.
+ * The scheme is not included because TLS may be terminated in front of the receiver.
  */
-export const createSigningPayload = (headers: Record<string, string>, body: ArrayBuffer | undefined): ArrayBuffer => {
-  const encoder = new TextEncoder();
-  const canonicalHeaders = canonicalizeHeaders(headers);
-  const headerBytes = encoder.encode(canonicalHeaders);
-  const bodyBuffer = body ?? new ArrayBuffer(0);
-  return concatBuffers([headerBytes, new Uint8Array(bodyBuffer)]).buffer;
+export const createSigningPayload = (
+  { method, url }: RequestTarget,
+  headers: Record<string, string>,
+  body: ArrayBuffer | undefined
+): ArrayBuffer => {
+  const { host, pathname, search } = new URL(url);
+  const values = new Map(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
+  const head = [
+    `${method.toUpperCase()} ${host}${pathname}${search}`,
+    ...SIGNED_HEADERS.map(key => `${key}:${values.get(key) ?? ''}`),
+  ].join('\n');
+  return concatBuffers([new TextEncoder().encode(`${head}\n\n`), new Uint8Array(body ?? 0)]).buffer;
 };
 
 /**
  * Sign request with private key
  * @param algorithm Algorithm name (e.g., "ed25519")
  * @param privateKey Base64-encoded private key
+ * @param target Method and URL of the request
  * @param headers Request headers
  * @param body Request body
  * @returns Headers with signature and metadata
@@ -61,21 +63,18 @@ export const createSigningPayload = (headers: Record<string, string>, body: Arra
 export const signRequest = async (
   algorithm: AlgorithmName,
   privateKey: string,
+  target: RequestTarget,
   headers: Record<string, string>,
   body: ArrayBuffer | undefined
 ): Promise<Record<string, string>> => {
-  const timestamp = Date.now().toString();
-  const bodyBuffer = body ?? new ArrayBuffer(0);
-
   const headersWithTimestamp = {
     ...headers,
-    'X-Hiyocord-Timestamp': timestamp,
+    'X-Hiyocord-Timestamp': Date.now().toString(),
     'X-Hiyocord-Algorithm': algorithm,
   };
 
-  const payload = createSigningPayload(headersWithTimestamp, bodyBuffer);
-  const algo = getAlgorithm(algorithm);
-  const signature = await algo.sign(privateKey, payload);
+  const payload = createSigningPayload(target, headersWithTimestamp, body);
+  const signature = await getAlgorithm(algorithm).sign(privateKey, payload);
 
   return {
     ...headersWithTimestamp,
@@ -87,6 +86,7 @@ export const signRequest = async (
  * Verify request signature with public key
  * @param algorithm Algorithm name (e.g., "ed25519")
  * @param publicKey Base64-encoded public key
+ * @param target Method and URL of the received request
  * @param headers Request headers (must include X-Hiyocord-Signature, X-Hiyocord-Timestamp)
  * @param body Request body
  * @returns true if signature is valid
@@ -94,6 +94,7 @@ export const signRequest = async (
 export const verifyRequest = async (
   algorithm: AlgorithmName,
   publicKey: string,
+  target: RequestTarget,
   headers: Record<string, string>,
   body: ArrayBuffer | undefined
 ): Promise<boolean> => {
@@ -118,8 +119,7 @@ export const verifyRequest = async (
   }
 
   try {
-    const bodyBuffer = body ?? new ArrayBuffer(0);
-    const payload = createSigningPayload(headers, bodyBuffer);
+    const payload = createSigningPayload(target, headers, body);
     const algo = getAlgorithm(algorithm);
     return await algo.verify(publicKey, signature, payload);
   } catch {

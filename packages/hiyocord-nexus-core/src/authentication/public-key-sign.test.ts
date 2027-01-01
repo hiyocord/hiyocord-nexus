@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { signRequest, verifyRequest, createSigningPayload } from './public-key-sign';
+import { signRequest, verifyRequest } from './public-key-sign';
 import { getAlgorithm } from './signature-algorithm';
 
 describe('public-key-sign', () => {
+  const target = { method: 'POST', url: 'https://service.example/interactions?a=1' };
   let publicKey: string;
   let privateKey: string;
 
@@ -13,72 +14,7 @@ describe('public-key-sign', () => {
     privateKey = keyPair.privateKey;
   });
 
-  describe.skip('createSigningPayload', () => {
-    it('should create payload from headers and body', () => {
-      const headers = {
-        'Content-Type': 'application/json',
-        'X-Custom-Header': 'value',
-      };
-      const body = new TextEncoder().encode('{"data":"test"}').buffer;
-
-      const payload = createSigningPayload(headers, body);
-
-      expect(payload).toBeInstanceOf(ArrayBuffer);
-      expect(payload.byteLength).toBeGreaterThan(0);
-    });
-
-    it('should create payload with empty body', () => {
-      const headers = {
-        'Content-Type': 'application/json',
-      };
-      const body = undefined;
-
-      const payload = createSigningPayload(headers, body);
-
-      expect(payload).toBeInstanceOf(ArrayBuffer);
-    });
-
-    it('should sort headers canonically', () => {
-      const headers1 = {
-        'Z-Header': 'z',
-        'A-Header': 'a',
-        'M-Header': 'm',
-      };
-      const headers2 = {
-        'M-Header': 'm',
-        'A-Header': 'a',
-        'Z-Header': 'z',
-      };
-
-      const payload1 = createSigningPayload(headers1, undefined);
-      const payload2 = createSigningPayload(headers2, undefined);
-
-      // 同じヘッダーは同じペイロードを生成する
-      const array1 = new Uint8Array(payload1);
-      const array2 = new Uint8Array(payload2);
-
-      expect(array1.length).toBe(array2.length);
-      expect(Array.from(array1)).toEqual(Array.from(array2));
-    });
-
-    it('should exclude CF-* headers', () => {
-      const headers = {
-        'Content-Type': 'application/json',
-        'CF-Ray': 'should-be-excluded',
-        'CF-IPCountry': 'should-be-excluded',
-        'X-Custom': 'included',
-      };
-
-      const payload = createSigningPayload(headers, undefined);
-      const payloadStr = new TextDecoder().decode(payload);
-
-      expect(payloadStr.toLowerCase()).not.toContain('cf-ray');
-      expect(payloadStr.toLowerCase()).not.toContain('cf-ipcountry');
-      expect(payloadStr.toLowerCase()).toContain('x-custom');
-    });
-  });
-
-  describe.skip('signRequest and verifyRequest', () => {
+  describe('signRequest and verifyRequest', () => {
     it('should sign and verify request successfully', async () => {
       const headers = {
         'Content-Type': 'application/json',
@@ -86,7 +22,7 @@ describe('public-key-sign', () => {
       };
       const body = new TextEncoder().encode('{"message":"hello"}').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, body);
 
       // 署名ヘッダーが追加されていることを確認
       expect(signedHeaders['X-Hiyocord-Signature']).toBeDefined();
@@ -98,7 +34,7 @@ describe('public-key-sign', () => {
       expect(signedHeaders['X-Custom-Header']).toBe('test');
 
       // 検証
-      const isValid = await verifyRequest('ed25519', publicKey, signedHeaders, body);
+      const isValid = await verifyRequest('ed25519', publicKey, target, signedHeaders, body);
       expect(isValid).toBe(true);
     });
 
@@ -107,8 +43,8 @@ describe('public-key-sign', () => {
         'Content-Type': 'application/json',
       };
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, undefined);
-      const isValid = await verifyRequest('ed25519', publicKey, signedHeaders, undefined);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, undefined);
+      const isValid = await verifyRequest('ed25519', publicKey, target, signedHeaders, undefined);
 
       expect(isValid).toBe(true);
     });
@@ -117,13 +53,13 @@ describe('public-key-sign', () => {
       const headers = { 'Content-Type': 'application/json' };
       const body = new TextEncoder().encode('test').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, body);
 
       // 別の公開鍵を生成
       const algorithm = getAlgorithm('ed25519');
       const { publicKey: wrongPublicKey } = await algorithm.generateKeyPair();
 
-      const isValid = await verifyRequest('ed25519', wrongPublicKey, signedHeaders, body);
+      const isValid = await verifyRequest('ed25519', wrongPublicKey, target, signedHeaders, body);
       expect(isValid).toBe(false);
     });
 
@@ -132,23 +68,34 @@ describe('public-key-sign', () => {
       const originalBody = new TextEncoder().encode('original').buffer;
       const tamperedBody = new TextEncoder().encode('tampered').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, originalBody);
-      const isValid = await verifyRequest('ed25519', publicKey, signedHeaders, tamperedBody);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, originalBody);
+      const isValid = await verifyRequest('ed25519', publicKey, target, signedHeaders, tamperedBody);
 
       expect(isValid).toBe(false);
     });
 
-    it('should fail verification with tampered headers', async () => {
-      const headers = { 'Content-Type': 'application/json', 'X-Data': 'original' };
-      const body = new TextEncoder().encode('test').buffer;
+    it('should fail verification when a signed header is changed', async () => {
+      const headers = { 'X-Hiyocord-Manifest-Id': 'original' };
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, undefined);
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const tamperedHeaders = { ...signedHeaders, 'X-Hiyocord-Manifest-Id': 'tampered' };
+      expect(await verifyRequest('ed25519', publicKey, target, tamperedHeaders, undefined)).toBe(false);
+    });
 
-      // ヘッダーを改ざん
-      const tamperedHeaders = { ...signedHeaders, 'X-Data': 'tampered' };
+    it.each([
+      ['method', { method: 'DELETE' }],
+      ['path', { url: 'https://service.example/other?a=1' }],
+      ['query', { url: 'https://service.example/interactions?a=2' }],
+      ['host', { url: 'https://other.example/interactions?a=1' }],
+    ])('should fail verification for another %s', async (_, override) => {
+      const signedHeaders = await signRequest('ed25519', privateKey, target, {}, undefined);
+      expect(await verifyRequest('ed25519', publicKey, { ...target, ...override }, signedHeaders, undefined)).toBe(false);
+    });
 
-      const isValid = await verifyRequest('ed25519', publicKey, tamperedHeaders, body);
-      expect(isValid).toBe(false);
+    it('should verify behind TLS termination', async () => {
+      const signedHeaders = await signRequest('ed25519', privateKey, target, {}, undefined);
+      const received = { ...target, url: target.url.replace('https:', 'http:') };
+      expect(await verifyRequest('ed25519', publicKey, received, signedHeaders, undefined)).toBe(true);
     });
 
     it('should fail verification with missing signature', async () => {
@@ -159,7 +106,7 @@ describe('public-key-sign', () => {
       };
       const body = new TextEncoder().encode('test').buffer;
 
-      const isValid = await verifyRequest('ed25519', publicKey, headers, body);
+      const isValid = await verifyRequest('ed25519', publicKey, target, headers, body);
       expect(isValid).toBe(false);
     });
 
@@ -167,7 +114,7 @@ describe('public-key-sign', () => {
       const headers = { 'Content-Type': 'application/json' };
       const body = new TextEncoder().encode('test').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, body);
 
       // タイムスタンプを60秒以上前に設定
       const expiredHeaders = {
@@ -175,7 +122,7 @@ describe('public-key-sign', () => {
         'X-Hiyocord-Timestamp': (Date.now() - 61000).toString(),
       };
 
-      const isValid = await verifyRequest('ed25519', publicKey, expiredHeaders, body);
+      const isValid = await verifyRequest('ed25519', publicKey, target, expiredHeaders, body);
       expect(isValid).toBe(false);
     });
 
@@ -183,10 +130,10 @@ describe('public-key-sign', () => {
       const headers = { 'Content-Type': 'application/json' };
       const body = new TextEncoder().encode('test').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, body);
       delete signedHeaders['X-Hiyocord-Timestamp'];
 
-      const isValid = await verifyRequest('ed25519', publicKey, signedHeaders, body);
+      const isValid = await verifyRequest('ed25519', publicKey, target, signedHeaders, body);
       expect(isValid).toBe(false);
     });
 
@@ -195,8 +142,8 @@ describe('public-key-sign', () => {
       // 1MBのボディ
       const largeBody = new Uint8Array(1024 * 1024).fill(42).buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, largeBody);
-      const isValid = await verifyRequest('ed25519', publicKey, signedHeaders, largeBody);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, largeBody);
+      const isValid = await verifyRequest('ed25519', publicKey, target, signedHeaders, largeBody);
 
       expect(isValid).toBe(true);
     });
@@ -211,7 +158,7 @@ describe('public-key-sign', () => {
       };
       const body = new TextEncoder().encode('test').buffer;
 
-      const signedHeaders = await signRequest('ed25519', privateKey, headers, body);
+      const signedHeaders = await signRequest('ed25519', privateKey, target, headers, body);
 
       // すべての元のヘッダーが保持されていることを確認
       expect(signedHeaders['Content-Type']).toBe('application/json');
@@ -228,7 +175,7 @@ describe('public-key-sign', () => {
       const body = new TextEncoder().encode('test').buffer;
 
       await expect(
-        signRequest('ed25519', 'invalid-key', headers, body)
+        signRequest('ed25519', 'invalid-key', target, headers, body)
       ).rejects.toThrow();
     });
 
@@ -241,7 +188,7 @@ describe('public-key-sign', () => {
       };
       const body = new TextEncoder().encode('test').buffer;
 
-      const isValid = await verifyRequest('ed25519', 'invalid-key', headers, body);
+      const isValid = await verifyRequest('ed25519', 'invalid-key', target, headers, body);
       expect(isValid).toBe(false);
     });
   });

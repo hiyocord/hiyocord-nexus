@@ -37,6 +37,7 @@ export const verifyServiceWorker = createMiddleware<HonoEnv>(async (c, next) => 
     const verified = await verifyRequest(
       manifest.signature_algorithm,
       manifest.public_key,
+      c.req.raw,
       c.req.header(),
       await (await cloneRawRequest(c.req)).arrayBuffer()
     );

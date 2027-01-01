@@ -55,6 +55,6 @@ describe('discord interactions', () => {
     const request = service.mock.calls[0]![0];
     const body = await request.clone().arrayBuffer();
     expect(JSON.parse(new TextDecoder().decode(body))).toEqual(command);
-    expect(await verifyRequest('ed25519', publicKey, Object.fromEntries(request.headers), body)).toBe(true);
+    expect(await verifyRequest('ed25519', publicKey, request, Object.fromEntries(request.headers), body)).toBe(true);
   });
 });
