@@ -125,6 +125,124 @@ paths:
         default:
           description: "Server error"
 
+  /api/services/preview:
+    description: "Inspect a service published on GitHub before installing it"
+    get:
+      tags:
+        - Web API
+      summary: "Preview service"
+      parameters:
+        - name: repository
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "GitHub repository URL"
+      responses:
+        '200':
+          description: "Service to be installed"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicePreview'
+        default:
+          description: "Service cannot be installed"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/services:
+    description: "Ask the updater to install a service"
+    post:
+      tags:
+        - Web API
+      summary: "Install service"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                repository:
+                  type: string
+                public_key:
+                  type: string
+                  description: "Key shown in the preview"
+                values:
+                  type: object
+                  additionalProperties:
+                    type: string
+              required:
+                - repository
+                - public_key
+                - values
+      responses:
+        '202':
+          description: "Request accepted"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  requested_at:
+                    type: number
+                required:
+                  - id
+                  - requested_at
+        default:
+          description: "Request rejected"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/services/installs/{id}:
+    description: "Result of a service installation"
+    get:
+      tags:
+        - Web API
+      summary: "Get installation result"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: since
+          in: query
+          schema:
+            type: number
+          description: "requested_at returned by the request. Older results are ignored"
+      responses:
+        '200':
+          description: "Result. Null while in progress"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    oneOf:
+                      - type: "null"
+                      - type: object
+                        properties:
+                          ok:
+                            type: boolean
+                          manifest_id:
+                            type: string
+                          error:
+                            type: string
+                        required:
+                          - ok
+                required:
+                  - result
+        default:
+          description: "Server error"
+
   /api/auto-update:
     description: "Last results written by the updater"
     get:
@@ -284,6 +402,66 @@ paths:
 
 components:
   schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ServicePreview:
+      type: object
+      properties:
+        id:
+          type: string
+        repository:
+          type: string
+        version:
+          type: string
+        public_key:
+          type: string
+          description: "Key that verifies the releases"
+        name:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        inputs:
+          type: array
+          description: "Values the user has to provide"
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              label:
+                type: string
+              help:
+                type: string
+              secret:
+                type: boolean
+              required:
+                type: boolean
+            required:
+              - name
+              - label
+              - help
+              - secret
+              - required
+      required:
+        - id
+        - repository
+        - version
+        - public_key
+        - name
+        - description
+        - permissions
+        - inputs
+
     AutoUpdateStatus:
       type: object
       properties:

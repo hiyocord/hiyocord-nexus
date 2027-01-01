@@ -6,6 +6,7 @@ import { Login } from './routes/Login';
 import { Callback } from './routes/Callback';
 import { Home } from './routes/Home';
 import { Manifests } from './routes/Manifests';
+import { AddService } from './routes/AddService';
 import { ManifestDetail } from './routes/ManifestDetail';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
           >
             <Route index element={<Home />} />
             <Route path="manifests" element={<Manifests />} />
+            <Route path="services/new" element={<AddService />} />
             <Route path="manifests/:id" element={<ManifestDetail />} />
           </Route>
         </Routes>

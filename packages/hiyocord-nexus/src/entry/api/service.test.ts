@@ -1,0 +1,103 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Hono } from 'hono';
+import { sign } from 'hono/jwt';
+import type { HonoEnv } from '../../types';
+import service from './service';
+
+const REPOSITORY = 'https://github.com/someone/weather';
+const descriptor = { schema_version: 1, id: 'weather', channel: 'weather-stable', public_key: 'a2V5' };
+const release = {
+  id: 'weather',
+  version: '1.0.0',
+  inputs: [{ name: 'API_KEY', label: 'APIキー', secret: true }],
+  manifest: { name: '天気', permissions: [{ type: 'DISCORD_BOT' }] },
+};
+
+describe('service install', () => {
+  let files: Record<string, unknown>;
+  let data: Map<string, string>;
+  const notify = vi.fn(async () => ({}));
+
+  beforeEach(() => {
+    notify.mockClear();
+    data = new Map();
+    files = {
+      'https://raw.githubusercontent.com/someone/weather/HEAD/hiyocord-service.json': descriptor,
+      'https://github.com/someone/weather/releases/download/weather-stable/release.json': release,
+    };
+    vi.stubGlobal('fetch', async (url: string) => (files[url] ? Response.json(files[url]) : new Response('', { status: 404 })));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const call = async (path: string, body?: object, { updater = true, login = true } = {}) => {
+    const app = new Hono<HonoEnv>();
+    service(app);
+    const token = await sign({ user_id: '1', exp: Math.floor(Date.now() / 1000) + 60 }, 'secret', 'HS256');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(login && { Cookie: `nexus_token=${token}` }) };
+    const KV = {
+      get: async (key: string) => JSON.parse(data.get(key) ?? 'null'),
+      put: async (key: string, value: string) => void data.set(key, value),
+    };
+    const res = await app.request(
+      path,
+      { method: body ? 'POST' : 'GET', headers, ...(body && { body: JSON.stringify(body) }) },
+      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify } }) }
+    );
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  const preview = (repository = REPOSITORY) => call(`/api/services/preview?repository=${encodeURIComponent(repository)}`);
+  const request = { repository: REPOSITORY, public_key: 'a2V5', values: { API_KEY: 'k', UNKNOWN: 'x' } };
+
+  it('shows what will be installed', async () => {
+    const { status, body } = await preview(`${REPOSITORY}.git`);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ id: 'weather', repository: REPOSITORY, version: '1.0.0', name: '天気', public_key: 'a2V5' });
+    expect(body.inputs).toEqual([{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true }]);
+  });
+
+  it.each(['https://evil.example/a/b', 'https://github.com/a', 'https://github.com/a/b/c', 'https://github.com/a/missing', ''])(
+    'rejects %s',
+    async (repository) => {
+      expect((await preview(repository)).status).toBe(400);
+    }
+  );
+
+  it('rejects a release of another service', async () => {
+    files['https://github.com/someone/weather/releases/download/weather-stable/release.json'] = { ...release, id: 'other' };
+    expect((await preview()).status).toBe(400);
+  });
+
+  it('leaves a request with only the declared inputs and notifies the updater', async () => {
+    const { status, body } = await call('/api/services', request);
+    expect(status).toBe(202);
+    expect(body.id).toBe('weather');
+    const [[key, value]] = [...data] as [[string, string]];
+    expect(key).toMatch(/^updater:request:weather:/);
+    expect(JSON.parse(value)).toEqual({
+      source: { id: 'weather', base: `${REPOSITORY}/releases/download`, channel: 'weather-stable', publicKey: 'a2V5' },
+      values: { API_KEY: 'k' },
+    });
+    expect(notify).toHaveBeenCalledWith(key);
+  });
+
+  it('does not leave a request when the key has changed or an input is missing', async () => {
+    expect((await call('/api/services', { ...request, public_key: 'b3RoZXI=' })).status).toBe(400);
+    expect((await call('/api/services', { ...request, values: {} })).body.error).toContain('APIキー');
+    expect(data.size).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('ignores the result of an older request', async () => {
+    data.set('updater:install:weather', JSON.stringify({ at: 10, ok: true, name: 'nexus-weather', version: '1.0.0' }));
+    expect((await call('/api/services/installs/weather?since=11')).body).toEqual({ result: null });
+    expect((await call('/api/services/installs/weather?since=9')).body).toEqual({ result: { ok: true, manifest_id: 'nexus-weather' } });
+  });
+
+  it('requires login and an updater', async () => {
+    expect((await call('/api/services', request, { login: false })).status).toBe(401);
+    expect((await call('/api/services', request, { updater: false })).status).toBe(409);
+    expect(data.size).toBe(0);
+  });
+});

@@ -1,0 +1,81 @@
+.add-service {
+  max-width: 40rem;
+}
+
+.add-service h2 {
+  margin: 0 0 1.5rem 0;
+  font-size: 2rem;
+}
+
+.add-service label,
+.add-service dt {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.add-service dd {
+  margin: 0.25rem 0 0 0;
+  overflow-wrap: anywhere;
+}
+
+.add-service ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.add-service input {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.6rem;
+  font: inherit;
+  border: 1px solid #c4c9ce;
+  border-radius: 4px;
+}
+
+.add-service small {
+  color: #5c6066;
+}
+
+.add-service button,
+.add-service-link {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: 0.6rem 1.5rem;
+  font: inherit;
+  font-weight: 600;
+  color: white;
+  text-decoration: none;
+  background: #5865f2;
+  border: 1px solid #5865f2;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.add-service button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.add-service .add-service-secondary {
+  color: #2c2f33;
+  background: white;
+  border-color: #c4c9ce;
+}
+
+.add-service-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.add-service-error,
+.add-service-warning {
+  padding: 1rem;
+  background: white;
+  border-left: 4px solid #d83c3e;
+  border-radius: 4px;
+}
+
+.add-service-warning {
+  border-left-color: #faa61a;
+}

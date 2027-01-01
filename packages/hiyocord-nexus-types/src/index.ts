@@ -6,4 +6,5 @@ import { components } from './types';
 
 export type ManifestAnyVersion = components["schemas"]["ManifestAnyVersion"]
 export type ManifestLatestVersion = components["schemas"]["ManifestLatestVersion"]
+export type ServicePreview = components["schemas"]["ServicePreview"]
 export type DiscordCommand = components["schemas"]["DiscordCommand"]
