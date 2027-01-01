@@ -1,5 +1,22 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.5.0
+
+### Minor Changes
+
+- [#227](https://github.com/hiyocord/hiyocord-nexus/pull/227) [`daf9759`](https://github.com/hiyocord/hiyocord-nexus/commit/daf97590f71e609fc0146e19cbf604dcd8d6c837) Thanks [@kurages](https://github.com/kurages)! - updaterが追加に失敗したサービスの、承認待ちのマニフェストを取り消せるようにする
+
+- [#226](https://github.com/hiyocord/hiyocord-nexus/pull/226) [`64dc89e`](https://github.com/hiyocord/hiyocord-nexus/commit/64dc89eb856e8c814989dd6f6464d41b02cb521c) Thanks [@kurages](https://github.com/kurages)! - 成果物の署名を廃止し、サービスの取得元をIDとリポジトリで指定する
+
+### Patch Changes
+
+- [#229](https://github.com/hiyocord/hiyocord-nexus/pull/229) [`e55dc9a`](https://github.com/hiyocord/hiyocord-nexus/commit/e55dc9a0547f2b63c4a6187c922c5b0b2fdd530f) Thanks [@kurages](https://github.com/kurages)! - 管理画面とエラーメッセージの文言を見直す
+
+- [#228](https://github.com/hiyocord/hiyocord-nexus/pull/228) [`9a5523f`](https://github.com/hiyocord/hiyocord-nexus/commit/9a5523f59071f051e27719413c5fb9d6f6381aad) Thanks [@kurages](https://github.com/kurages)! - サービスの承認や却下によって、ほかのサービスのコマンドが登録、削除される不具合を修正する
+- Updated dependencies [[`daf9759`](https://github.com/hiyocord/hiyocord-nexus/commit/daf97590f71e609fc0146e19cbf604dcd8d6c837), [`64dc89e`](https://github.com/hiyocord/hiyocord-nexus/commit/64dc89eb856e8c814989dd6f6464d41b02cb521c)]:
+  - @hiyocord/hiyocord-nexus-types@0.6.0
+  - @hiyocord/hiyocord-nexus-core@0.8.8
+
 ## 0.4.1
 
 ### Patch Changes
