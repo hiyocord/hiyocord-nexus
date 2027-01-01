@@ -4,7 +4,7 @@ import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types';
 import type { ApplicationContext } from '../application-context';
 import { ApprovalStore } from '../infrastructure/approval';
 import { ManifestStore } from '../infrastructure/manifest';
-import { ManifestRegisterService } from './manifest';
+import { ManifestDiscardService, ManifestRegisterService } from './manifest';
 
 const createKV = () => {
   const storage = new Map<string, string>();
@@ -113,5 +113,44 @@ describe('ManifestRegisterService', () => {
       'https://discord.com/api/v10/applications/app-id/commands',
       [expect.objectContaining({ name: 'other-command' })],
     ]]);
+  });
+
+  describe('ManifestDiscardService', () => {
+    const permit = (id: string) => ctx.getManifestKv().put(`updater:discard:${id}`, '1');
+    const exists = async (id: string) => (await ManifestStore(ctx).findById(id)) !== null;
+
+    it('removes a pending manifest without touching Discord commands', async () => {
+      await permit('target');
+      expect(await ManifestDiscardService(ctx, 'target')).toBe(true);
+      expect(await exists('target')).toBe(false);
+      expect(await status('target')).toBeUndefined();
+      expect(await exists('other')).toBe(true);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('requires the permission left by the updater, which can be used once', async () => {
+      expect(await ManifestDiscardService(ctx, 'target')).toBe(false);
+      await permit('other');
+      expect(await ManifestDiscardService(ctx, 'target')).toBe(false);
+      expect(await exists('target')).toBe(true);
+
+      await ManifestDiscardService(ctx, 'other');
+      await register(createManifest('other'));
+      expect(await ManifestDiscardService(ctx, 'other')).toBe(false);
+      expect(await exists('other')).toBe(true);
+    });
+
+    it('keeps an approved manifest', async () => {
+      await approve('target');
+      await permit('target');
+      expect(await ManifestDiscardService(ctx, 'target')).toBe(true);
+      expect(await exists('target')).toBe(true);
+      expect(await status('target')).toBe('approved');
+    });
+
+    it('succeeds when nothing was registered', async () => {
+      await permit('missing');
+      expect(await ManifestDiscardService(ctx, 'missing')).toBe(true);
+    });
   });
 });
