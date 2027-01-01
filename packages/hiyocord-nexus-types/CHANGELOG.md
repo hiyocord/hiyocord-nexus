@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-types
 
+## 0.5.4
+
+### Patch Changes
+
+- [#216](https://github.com/hiyocord/hiyocord-nexus/pull/216) [`c34d6aa`](https://github.com/hiyocord/hiyocord-nexus/commit/c34d6aaad0211de8764d4f31c73b1a5bd813dfa1) Thanks [@kurages](https://github.com/kurages)! - 管理画面に自動更新の状態を表示し、止まっているときは警告する
+
 ## 0.5.3
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.3.0
+
+### Minor Changes
+
+- [#216](https://github.com/hiyocord/hiyocord-nexus/pull/216) [`c34d6aa`](https://github.com/hiyocord/hiyocord-nexus/commit/c34d6aaad0211de8764d4f31c73b1a5bd813dfa1) Thanks [@kurages](https://github.com/kurages)! - 管理画面に自動更新の状態を表示し、止まっているときは警告する
+
+### Patch Changes
+
+- Updated dependencies [[`c34d6aa`](https://github.com/hiyocord/hiyocord-nexus/commit/c34d6aaad0211de8764d4f31c73b1a5bd813dfa1), [`fe03f41`](https://github.com/hiyocord/hiyocord-nexus/commit/fe03f41289043af188d02365a02ee62201263b91)]:
+  - @hiyocord/hiyocord-nexus-types@0.5.4
+  - @hiyocord/hiyocord-nexus-core@0.8.6
+
 ## 0.2.0
 
 ### Minor Changes
