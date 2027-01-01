@@ -43,6 +43,12 @@ describe('createManifest', () => {
     expect(JSON.parse(JSON.stringify(guild))).toEqual([{ ...command, guild_id: ['1'] }]);
   });
 
+  it('treats a command without guildIds as global', () => {
+    const { global, guild } = create({ name: 'a', description: 'd' }, { name: 'b', description: 'd', guildIds: [] });
+    expect(global.map((it) => it.name)).toEqual(['a', 'b']);
+    expect(guild).toEqual([]);
+  });
+
   it('uses null when a command has no options', () => {
     expect(create({ name: 'c', description: 'd', guildIds: [] }).global[0]?.options).toBeNull();
   });
