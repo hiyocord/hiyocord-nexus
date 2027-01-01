@@ -20,16 +20,16 @@
   "devDependencies": {
     "@changesets/changelog-github": "2.0.1",
     "@changesets/cli": "3.2.0",
-    "@cloudflare/vite-plugin": "1.30.0",
-    "@cloudflare/workers-types": "4.20260317.1",
+    "@cloudflare/vite-plugin": "1.72.4",
+    "@cloudflare/workers-types": "4.20260702.1",
     "@hiyocord/tsconfig": "^0.2.0",
-    "@types/node": "25.5.0",
-    "@vitejs/plugin-react": "6.0.1",
+    "@types/node": "25.9.13",
+    "@vitejs/plugin-react": "6.4.0",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
-    "vite": "8.1.7",
+    "vite": "8.4.6",
     "vite-plugin-dts": "4.5.4",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@hiyocord/discord-rest-api": "^2.0.0"
