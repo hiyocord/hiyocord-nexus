@@ -10,8 +10,6 @@ const RESULT_PREFIX = "updater:install:";
 
 const requestSchema = z.object({
   repository: z.string(),
-  // 内容を確かめた後に、別の開発者の鍵へ差し替わっていないかを見る
-  public_key: z.string(),
   values: z.record(z.string(), z.string().max(4096)),
 });
 
@@ -35,10 +33,9 @@ export default (app: Hono<HonoEnv>) => {
 
   app.post("/api/services", requireAuth, sValidator("json", requestSchema), async (c) => {
     if (!c.env.UPDATER) return c.json({ error: "managerで配置したnexusでだけ、サービスを追加できます" }, 409);
-    const { repository, public_key, values } = c.req.valid("json");
+    const { repository, values } = c.req.valid("json");
     try {
       const { source, preview } = await findService(repository);
-      if (source.publicKey !== public_key) throw new ServiceSourceError("確認した後に公開鍵が変わりました。もう一度内容を確認してください");
       const missing = preview.inputs.filter((it) => it.required && !values[it.name]).map((it) => it.label);
       if (missing.length) throw new ServiceSourceError(`入力が足りません: ${missing.join("、")}`);
 

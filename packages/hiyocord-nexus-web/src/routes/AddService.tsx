@@ -43,7 +43,7 @@ export function AddService() {
   const install = (preview: ServicePreview) =>
     run(async () => {
       const { data, error } = await client.POST('/api/services', {
-        body: { repository: preview.repository, public_key: preview.public_key, values },
+        body: { repository: preview.repository, values },
       });
       if (!data) return setError(error?.error ?? FAILED);
       setValues({});

@@ -9,8 +9,6 @@ const descriptorSchema = z.object({
   id: z.string().regex(/^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/),
   // 配布中の版を示すReleaseのタグ
   channel: z.string().regex(/^[\w.@-]+$/),
-  // 成果物の署名を確かめる公開鍵
-  public_key: z.string().regex(/^[A-Za-z0-9+/]+=*$/),
 });
 
 const permissionSchema = z.union([
@@ -39,7 +37,8 @@ const releaseSchema = z.object({
   }),
 });
 
-export type ServiceSource = { id: string; base: string; channel: string; publicKey: string };
+/** updaterに渡す取得元。repositoryは「所有者/名前」 */
+export type ServiceSource = { id: string; repository: string };
 
 /** 利用者に見せる失敗の理由 */
 export class ServiceSourceError extends Error {}
@@ -54,7 +53,6 @@ const getJson = async (url: string): Promise<unknown> => {
 
 /**
  * GitHubのリポジトリから、サービスの取得元と内容を調べる。
- * ここで見るのは利用者への説明のためで、署名は配置するupdaterが確かめる
  */
 export const findService = async (repository: string): Promise<{ source: ServiceSource; preview: ServicePreview }> => {
   const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(repository.trim());
@@ -63,15 +61,14 @@ export const findService = async (repository: string): Promise<{ source: Service
 
   const descriptor = descriptorSchema.safeParse(await getJson(`https://raw.githubusercontent.com/${path}/HEAD/${DESCRIPTOR}`));
   if (!descriptor.success) throw new ServiceSourceError(`${DESCRIPTOR} の内容が正しくありません`);
-  const { id, channel, public_key: publicKey } = descriptor.data;
+  const { id, channel } = descriptor.data;
 
-  const base = `https://github.com/${path}/releases/download`;
-  const release = releaseSchema.safeParse(await getJson(`${base}/${channel}/release.json`));
+  const release = releaseSchema.safeParse(await getJson(`https://github.com/${path}/releases/download/${channel}/release.json`));
   if (!release.success || release.data.id !== id) throw new ServiceSourceError('配布されている release.json の内容が正しくありません');
   const { version, inputs, manifest } = release.data;
 
   return {
-    source: { id, base, channel, publicKey },
-    preview: { id, repository: `https://github.com/${path}`, version, public_key: publicKey, inputs, ...manifest },
+    source: { id, repository: path },
+    preview: { id, repository: `https://github.com/${path}`, version, inputs, ...manifest },
   };
 };
