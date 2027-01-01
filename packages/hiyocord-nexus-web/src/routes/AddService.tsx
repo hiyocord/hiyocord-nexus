@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
 import { PermissionList } from '../components/PermissionList';
+import { ServiceInput } from '../components/ServiceInput';
 import { useFetch } from '../hooks/use-fetch';
 import './AddService.css';
 
@@ -94,18 +95,13 @@ export function AddService() {
           <p className="add-service-warning">
             ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。ただし、権限が増える更新は、管理画面で同意するまで適用されません。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
           </p>
-          {state.preview.inputs.map(({ name, label, help, secret, required }) => (
-            <div key={name}>
-              <label htmlFor={name}>{label}{!required && '(任意)'}</label>
-              <input
-                id={name}
-                type={secret ? 'password' : 'text'}
-                required={required}
-                value={values[name] ?? ''}
-                onChange={(e) => setValues({ ...values, [name]: e.target.value })}
-              />
-              {help && <small>{help}</small>}
-            </div>
+          {state.preview.inputs.map((input) => (
+            <ServiceInput
+              key={input.name}
+              input={input}
+              value={values[input.name] ?? ''}
+              onChange={(value) => setValues({ ...values, [input.name]: value })}
+            />
           ))}
           <div className="add-service-actions">
             <button disabled={busy}>追加する</button>

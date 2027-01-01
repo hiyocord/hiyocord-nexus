@@ -341,6 +341,130 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/services/{name}/settings:
+    description: "Values provided by the user to an installed service"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+    get:
+      tags:
+        - Web API
+      summary: "Get service settings"
+      responses:
+        '200':
+          description: "Settings. Their values are never returned"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  inputs:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/ServiceInput'
+                        - type: object
+                          properties:
+                            configured:
+                              type: boolean
+                          required:
+                            - configured
+                required:
+                  - inputs
+        default:
+          description: "Settings cannot be read"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - Web API
+      summary: "Change service settings"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values:
+                  type: object
+                  description: "Values to change. Others are kept"
+                  additionalProperties:
+                    type: string
+                permissions:
+                  type: array
+                  description: "Permissions shown to the user. If present, the service is updated after the change"
+                  items:
+                    $ref: '#/components/schemas/Permission'
+              required:
+                - values
+      responses:
+        '202':
+          description: "Change started. It is reverted if the service does not work with the new values"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requested_at:
+                    type: number
+                required:
+                  - requested_at
+        default:
+          description: "Change cannot be started"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/services/{name}/settings/result:
+    description: "Result of the last change of service settings"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+      - name: since
+        in: query
+        schema:
+          type: number
+        description: "requested_at returned by the request. Older results are ignored"
+    get:
+      tags:
+        - Web API
+      summary: "Get result of settings change"
+      responses:
+        '200':
+          description: "Result. Null while in progress"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    oneOf:
+                      - type: "null"
+                      - type: object
+                        properties:
+                          ok:
+                            type: boolean
+                          error:
+                            type: string
+                        required:
+                          - ok
+                required:
+                  - result
+        default:
+          description: "Server error"
+
   /api/services/{name}/updates:
     description: "Update results of a service written by the updater"
     parameters:
@@ -543,6 +667,26 @@ components:
       required:
         - error
 
+    ServiceInput:
+      type: object
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        help:
+          type: string
+        secret:
+          type: boolean
+        required:
+          type: boolean
+      required:
+        - name
+        - label
+        - help
+        - secret
+        - required
+
     ServicePreview:
       type: object
       properties:
@@ -564,24 +708,7 @@ components:
           type: array
           description: "Values the user has to provide"
           items:
-            type: object
-            properties:
-              name:
-                type: string
-              label:
-                type: string
-              help:
-                type: string
-              secret:
-                type: boolean
-              required:
-                type: boolean
-            required:
-              - name
-              - label
-              - help
-              - secret
-              - required
+            $ref: '#/components/schemas/ServiceInput'
       required:
         - id
         - repository
@@ -612,7 +739,7 @@ components:
           type: string
         pending:
           type: object
-          description: "Update waiting for the user to consent to additional permissions"
+          description: "Update waiting for the user to consent to additional permissions or provide values"
           properties:
             version:
               type: string
@@ -620,6 +747,19 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Permission'
+            inputs:
+              type: array
+              description: "Values the user has to provide"
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  label:
+                    type: string
+                required:
+                  - name
+                  - label
           required:
             - version
             - permissions

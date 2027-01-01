@@ -1,9 +1,11 @@
 import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
 
-/** 権限が増えるため、利用者の同意を待っている更新 */
+/** 権限か必須の入力が増えるため、利用者の同意か入力を待っている更新 */
 export interface PendingUpdate {
   version: string;
   permissions: ServicePreview['permissions'];
+  /** 入力が必要な値 */
+  inputs?: { name: string; label: string }[];
 }
 
 export interface AutoUpdateStatus {
@@ -41,7 +43,9 @@ export function describeStatus({ at, ok, version, reason, error, pending }: Auto
     return { level: 'warning', text: `前回の更新に失敗しました(${ago})。次回の定期実行時に再試行します。${error ?? ''}` };
   }
   if (pending) {
-    return { level: 'warning', text: `${pending.version}への更新には、権限の追加への同意が必要です。同意するまで、現在のバージョン(${version})で動作します。` };
+    const inputs = pending.inputs?.map((it) => it.label) ?? [];
+    const needs = [pending.permissions.length > 0 && '権限の追加への同意', inputs.length > 0 && `入力(${inputs.join('、')})`];
+    return { level: 'warning', text: `${pending.version}への更新には、${needs.filter(Boolean).join('と')}が必要です。それまでは、現在のバージョン(${version})で動作します。` };
   }
   return { level: 'ok', text: `正常(${[version, reason, `確認: ${ago}`].filter(Boolean).join('、')})` };
 }

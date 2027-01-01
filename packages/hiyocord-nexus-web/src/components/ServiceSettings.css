@@ -1,0 +1,38 @@
+.service-settings label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.service-settings input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  display: block;
+  margin: 0.25rem 0;
+  padding: 0.6rem;
+  font: inherit;
+  border: 1px solid #c4c9ce;
+  border-radius: 4px;
+}
+
+.service-settings small {
+  color: #5c6066;
+}
+
+.service-settings button {
+  display: block;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background: #5865f2;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.service-settings button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

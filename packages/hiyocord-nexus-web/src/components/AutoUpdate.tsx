@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useFetch } from '../hooks/use-fetch';
 import { type AutoUpdateStatus, describeStatus, type PendingUpdate } from '../lib/auto-update';
 import { PermissionList } from './PermissionList';
@@ -32,7 +33,15 @@ export function AutoUpdate() {
             <div key={status.name} className={`auto-update-item auto-update-${level}`}>
               <dt>{status.name}</dt>
               <dd>{level === 'warning' && '⚠️ '}{text}</dd>
-              {status.pending && <dd><Consent name={status.name} pending={status.pending} /></dd>}
+              {status.pending && (
+                <dd>
+                  {status.pending.inputs?.length ? (
+                    <Link to={`/manifests/${status.name}`}>サービスの画面で入力する</Link>
+                  ) : (
+                    <Consent name={status.name} pending={status.pending} />
+                  )}
+                </dd>
+              )}
             </div>
           );
         })}

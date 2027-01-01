@@ -10,13 +10,23 @@ import { findService, permissionSchema, ServiceSourceError } from "../../usecase
 const REQUEST_PREFIX = "updater:request:";
 const RESULT_PREFIX = "updater:install:";
 const STATUS_PREFIX = "updater:status:";
+const VALUES_PREFIX = "updater:values:";
+const CONFIGURE_PREFIX = "updater:configure:";
 const LOG_PREFIX = "updater:log:";
 
 const MAX_LOGS = 20;
 
-const requestSchema = z.object({
-  repository: z.string(),
-  values: z.record(z.string(), z.string().max(4096)),
+// シークレットが残り続けないように、1日で失効させる
+const SECRET_OPTIONS = { expirationTtl: 24 * 60 * 60 };
+
+const valuesSchema = z.record(z.string(), z.string().max(4096));
+
+const requestSchema = z.object({ repository: z.string(), values: valuesSchema });
+
+const settingsSchema = z.object({
+  values: valuesSchema.refine((it) => Object.keys(it).length > 0),
+  /** 保留中の更新を再開する場合に、画面で確認した権限 */
+  permissions: z.array(permissionSchema).optional(),
 });
 
 const consentSchema = z.object({ permissions: z.array(permissionSchema) });
@@ -48,10 +58,10 @@ export default (app: Hono<HonoEnv>) => {
       if (missing.length) throw new ServiceSourceError(`入力が足りません: ${missing.join("、")}`);
 
       const requested_at = Date.now();
-      // KVにキャッシュされた古い内容が読まれないように、依頼ごとに異なるキーを使う。シークレットが残り続けないように、1日で失効させる
+      // KVにキャッシュされた古い内容が読まれないように、依頼ごとに異なるキーを使う
       const key = `${REQUEST_PREFIX}${source.id}:${crypto.randomUUID()}`;
       const inputs = Object.fromEntries(preview.inputs.flatMap(({ name }) => (values[name] ? [[name, values[name]]] : [])));
-      await c.env.KV.put(key, JSON.stringify({ source, values: inputs }), { expirationTtl: 24 * 60 * 60 });
+      await c.env.KV.put(key, JSON.stringify({ source, values: inputs }), SECRET_OPTIONS);
       await c.env.UPDATER.notify(key);
       return c.json({ id: source.id, requested_at }, 202);
     } catch (e) {
@@ -74,6 +84,43 @@ export default (app: Hono<HonoEnv>) => {
     const requested_at = Date.now();
     await c.env.UPDATER.update(name, []);
     return c.json({ requested_at }, 202);
+  });
+
+  /** サービスが求める値と、設定済みかどうか。値はnexusからも取得できない */
+  app.get("/api/services/:name/settings", requireAuth, async (c) => {
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、設定を変更できません" }, 409);
+    try {
+      const { inputs } = await c.env.UPDATER.getSettings(c.req.param("name"));
+      return c.json({ inputs }, 200);
+    } catch (e) {
+      console.error(e);
+      return c.json({ error: "設定を取得できませんでした。updaterが古い場合は、自動で更新された後に設定できます" }, 502);
+    }
+  });
+
+  app.post("/api/services/:name/settings", requireAuth, sValidator("json", settingsSchema), async (c) => {
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていないため、設定を変更できません" }, 409);
+    const name = c.req.param("name");
+    const { values, permissions } = c.req.valid("json");
+    const requested_at = Date.now();
+    const key = `${VALUES_PREFIX}${name}:${crypto.randomUUID()}`;
+    await c.env.KV.put(key, JSON.stringify(values), SECRET_OPTIONS);
+    try {
+      await c.env.UPDATER.configure(name, key, permissions);
+    } catch (e) {
+      console.error(e);
+      await c.env.KV.delete(key);
+      return c.json({ error: "設定の変更を開始できませんでした" }, 502);
+    }
+    return c.json({ requested_at }, 202);
+  });
+
+  /** 設定を変更した結果。完了していなければnullを返す */
+  app.get("/api/services/:name/settings/result", requireAuth, async (c) => {
+    const since = Number(c.req.query("since")) || 0;
+    const result = await c.env.KV.get<{ at: number; ok: boolean; error?: string }>(`${CONFIGURE_PREFIX}${c.req.param("name")}`, "json");
+    if (!result || result.at < since) return c.json({ result: null }, 200);
+    return c.json({ result: { ok: result.ok, ...(result.error && { error: result.error }) } }, 200);
   });
 
   /** 最新の更新結果と、新しい順の履歴。履歴を残さない古いupdaterでは、履歴は空になる */

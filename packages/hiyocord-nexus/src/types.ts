@@ -10,6 +10,10 @@ export type HonoEnv = {
       notify(key: string): Promise<unknown>;
       /** サービスの更新を開始させる。permissionsは、追加に同意した権限 */
       update(name: string, permissions: ServicePreview["permissions"]): Promise<unknown>;
+      /** サービスが求める値と、設定済みかどうか。古いupdaterにはない */
+      getSettings(name: string): Promise<{ inputs: (ServicePreview["inputs"][number] & { configured: boolean })[] }>;
+      /** KVのkeyに書き込んだ値を設定する。permissionsを渡すと、設定した後に更新する */
+      configure(name: string, key: string, permissions?: ServicePreview["permissions"]): Promise<unknown>;
     };
     CF_VERSION_METADATA?: WorkerVersionMetadata;
     DISCORD_APPLICATION_ID: string;
