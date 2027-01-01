@@ -37,7 +37,7 @@ export function createManifest(
   // 項目を選んで写すと、choicesやサブコマンドの中身などが漏れるため、そのまま渡す。
   // 翻訳文の値がnullになり得るかだけ型が違うが、Discordはどちらも受け付ける
   const getOptions = (it: ApplicationCommandHandler | DeferredApplicationCommandHandler) =>
-    (it.options ?? null) as ManifestLatestVersion["application_commands"]["global"][number]["options"];
+    (it.options ?? null) as NonNullable<ManifestLatestVersion["application_commands"]["global"][number]["options"]> | null;
 
   // Convert handlers to Nexus command definitions
   const globalCommands = handlers.filter(it => it.guildIds?.length == 0).map(it => {
