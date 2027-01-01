@@ -2,120 +2,69 @@ import { Hono } from "hono"
 import { HonoEnv } from "../../types"
 import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types'
 import { createApplicationContext } from "../../application-context"
-import { ManifestRegisterService, ManifestDeleteService, ManifestDiscardService, ManifestTrustedRegisterService } from "../../usecase/manifest"
-import { ManifestApprovalService, ManifestRejectionService } from "../../usecase/manifest-approval"
+import { ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from "../../usecase/manifest"
 import { ManifestStore } from "../../infrastructure/manifest"
-import { ApprovalStore } from "../../infrastructure/approval"
+import { ServiceStateStore } from "../../infrastructure/service-state"
 import { UpdaterRequestStore } from "../../infrastructure/updater-request"
 import { requireAuth } from "../../middlewares/auth"
 import { z } from 'zod'
 import { sValidator } from "@hono/standard-validator"
 
+const manifestSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  description: z.string().exactOptional(),
+  base_url: z.string(),
+  application_commands: z.object({
+    global: z.any(),
+    guild: z.any(),
+  }),
+  message_component_ids: z.array(z.string()),
+  modal_submit_ids: z.array(z.string()),
+  permissions: z.any(),
+  signature_algorithm: z.enum(["ed25519", "ecdsa-p256", "rsa-pss-2048"]),
+  public_key: z.string(),
+}) satisfies z.ZodType<ManifestAnyVersion>
+
+const enabledSchema = z.object({ enabled: z.boolean() })
 
 export default (app: Hono<HonoEnv>) => {
   // Web API: マニフェスト一覧取得
   app.get("/api/manifests", requireAuth, async (c) => {
     const ctx = createApplicationContext(c)
-    const manifestStore = ManifestStore(ctx)
-    const approvalStore = ApprovalStore(ctx)
-
-    const manifests = await manifestStore.findAll()
-
-    // 各manifestに承認状態を付与
-    const manifestsWithApproval = await Promise.all(
-      manifests.map(async (manifest) => {
-        const approvalStatus = await approvalStore.get(manifest.id)
-        // 承認状態が存在しない場合はapprovedとして扱う（後方互換性）
-        const status = approvalStatus ?? { status: 'approved' as const, updated_at: 0 }
-        return {
-          ...manifest,
-          approval_status: status.status,
-          approval_updated_at: status.updated_at
-        }
-      })
-    )
-
-    return c.json(manifestsWithApproval, 200)
-  })
-
-  const schama = z.object({
-    id: z.string(),
-    name: z.string(),
-    version: z.string(),
-    description: z.string().exactOptional(),
-    base_url: z.string(),
-    application_commands: z.object({
-      global: z.any(),
-      guild: z.any(),
-    }),
-    message_component_ids: z.array(z.string()),
-    modal_submit_ids: z.array(z.string()),
-    permissions: z.any(),
-    signature_algorithm: z.enum(["ed25519", "ecdsa-p256", "rsa-pss-2048"]),
-    public_key: z.string(),
-  }) satisfies z.ZodType<ManifestAnyVersion>
-
-  // Service Worker API: マニフェスト登録
-  app.post("/api/manifests", sValidator("json", schama), async (c) => {
-    const manifest = c.req.valid("json")
-    const ctx = createApplicationContext(c)
-
-    // updaterが接続したサービスの登録は、updater以外から変更させない
-    if (ctx.getServiceBinding?.(manifest.id)) {
-      return c.json({ error: "This service is managed by the updater" }, 403)
-    }
-
-    const registerDiscordCommands = await ManifestRegisterService(ctx, manifest)
-
-    // Discordコマンド登録を同期実行
-    await registerDiscordCommands()
-
-    return c.json({}, 200)
+    const stateStore = ServiceStateStore(ctx)
+    const manifests = await ManifestStore(ctx).findAll()
+    return c.json(await Promise.all(
+      manifests.map(async (it) => ({ ...it, enabled: await stateStore.isEnabled(it.id) }))
+    ), 200)
   })
 
   // Web API: マニフェスト詳細取得
   app.get("/api/manifests/:id", requireAuth, async (c) => {
-    const manifestId = c.req.param("id")
+    const id = c.req.param("id")
     const ctx = createApplicationContext(c)
-    const manifestStore = ManifestStore(ctx)
-    const approvalStore = ApprovalStore(ctx)
-
-    const manifest = await manifestStore.findById(manifestId)
-
+    const manifest = await ManifestStore(ctx).findById(id)
     if (!manifest) {
       return c.json({ error: "Manifest not found" }, 404)
     }
-
-    // 承認状態を付与
-    const approvalStatus = await approvalStore.get(manifestId)
-    // 承認状態が存在しない場合はapprovedとして扱う（後方互換性）
-    const status = approvalStatus ?? { status: 'approved' as const, updated_at: 0 }
-
-    return c.json({
-      ...manifest,
-      approval_status: status.status,
-      approval_updated_at: status.updated_at
-    }, 200)
+    return c.json({ ...manifest, enabled: await ServiceStateStore(ctx).isEnabled(id) }, 200)
   })
 
   // Web API: マニフェスト削除
   app.delete("/api/manifests/:id", requireAuth, async (c) => {
-    const manifestId = c.req.param("id")
-    const ctx = createApplicationContext(c)
-
-    const registerDiscordCommands = await ManifestDeleteService(ctx, manifestId)
-
-    if (!registerDiscordCommands) {
-      return c.json({ error: "Manifest not found" }, 404)
-    }
-
-    // Discordコマンド再登録を同期実行（3秒ルールがないため）
-    await registerDiscordCommands()
-
-    return c.json({}, 200)
+    const isDeleted = await ManifestDeleteService(createApplicationContext(c), c.req.param("id"))
+    return isDeleted ? c.json({}, 200) : c.json({ error: "Manifest not found" }, 404)
   })
 
-  // updater API: updaterがデプロイしたサービスの登録
+  // Web API: サービスの有効と無効の切り替え
+  app.put("/api/manifests/:id/enabled", requireAuth, sValidator("json", enabledSchema), async (c) => {
+    const { enabled } = c.req.valid("json")
+    const isFound = await ManifestEnableService(createApplicationContext(c), c.req.param("id"), enabled)
+    return isFound ? c.json({}, 200) : c.json({ error: "Manifest not found" }, 404)
+  })
+
+  // updater API: updaterがデプロイしたサービスの登録。サービスを登録する方法は、これだけにする
   // 本文は受け取らず、updaterがKVに書き込んだマニフェストだけを登録する
   app.post("/api/manifests/:id/register", async (c) => {
     const id = c.req.param("id")
@@ -127,17 +76,17 @@ export default (app: Hono<HonoEnv>) => {
     if (!content) {
       return c.json({ error: "Not allowed" }, 403)
     }
-    const manifest = schama.safeParse(JSON.parse(content))
+    const manifest = manifestSchema.safeParse(JSON.parse(content))
     if (!manifest.success || manifest.data.id !== id) {
       return c.json({ error: "Invalid manifest" }, 400)
     }
 
-    await ManifestTrustedRegisterService(ctx, manifest.data)
+    await ManifestRegisterService(ctx, manifest.data)
     await requests.remove(key)
     return c.json({}, 200)
   })
 
-  // updater API: 追加に失敗したサービスの登録の取り消し
+  // updater API: 追加に失敗したサービスの登録の取り消し。登録がなければ何もしない
   app.post("/api/manifests/:id/discard", async (c) => {
     const id = c.req.param("id")
     const ctx = createApplicationContext(c)
@@ -147,36 +96,8 @@ export default (app: Hono<HonoEnv>) => {
     if (!await requests.get(key)) {
       return c.json({ error: "Not allowed" }, 403)
     }
-    await ManifestDiscardService(ctx, id)
+    await ManifestDeleteService(ctx, id)
     await requests.remove(key)
-    return c.json({}, 200)
-  })
-
-  // Web API: マニフェスト承認
-  app.post("/api/manifests/:id/approve", requireAuth, async (c) => {
-    const manifestId = c.req.param("id")
-    const ctx = createApplicationContext(c)
-
-    const result = await ManifestApprovalService(ctx, manifestId)
-
-    if (!result) {
-      return c.json({ error: "Manifest not found" }, 404)
-    }
-
-    return c.json({}, 200)
-  })
-
-  // Web API: マニフェスト却下
-  app.post("/api/manifests/:id/reject", requireAuth, async (c) => {
-    const manifestId = c.req.param("id")
-    const ctx = createApplicationContext(c)
-
-    const result = await ManifestRejectionService(ctx, manifestId)
-
-    if (!result) {
-      return c.json({ error: "Manifest not found" }, 404)
-    }
-
     return c.json({}, 200)
   })
 }

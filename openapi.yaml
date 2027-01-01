@@ -27,25 +27,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ManifestLatestVersion'
-        default:
-          description: "Server error"
-
-    post:
-      description: "Endpoint to submit manifest from service workers"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-                $ref: '#/components/schemas/ManifestAnyVersion'
-      responses:
-        '200':
-          description: "ok"
-        '400':
-          description: "Invalid input data"
-        '403':
-          description: "The service is managed by the updater"
+                  $ref: '#/components/schemas/RegisteredManifest'
         default:
           description: "Server error"
 
@@ -68,7 +50,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ManifestLatestVersion'
+                $ref: '#/components/schemas/RegisteredManifest'
         '404':
           description: "Manifest not found"
         default:
@@ -85,8 +67,8 @@ paths:
         default:
           description: "Server error"
 
-  /api/manifests/{id}/approve:
-    description: "Approve a pending manifest"
+  /api/manifests/{id}/enabled:
+    description: "Enable or disable a service"
     parameters:
       - name: id
         in: path
@@ -94,38 +76,34 @@ paths:
         schema:
           type: string
         description: "Manifest ID"
-    post:
+    put:
       tags:
         - Web API
-      summary: "Approve manifest"
-      responses:
-        '200':
-          description: "Successfully approved manifest"
-        '404':
-          description: "Manifest not found"
-        default:
-          description: "Server error"
-
-  /api/manifests/{id}/reject:
-    description: "Reject a pending manifest"
-    parameters:
-      - name: id
-        in: path
+      summary: "Enable or disable service"
+      requestBody:
         required: true
-        schema:
-          type: string
-        description: "Manifest ID"
-    post:
-      tags:
-        - Web API
-      summary: "Reject manifest"
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+                - enabled
       responses:
         '200':
-          description: "Successfully rejected manifest"
-        '404':
-          description: "Manifest not found"
+          description: "Changed"
+          content:
+            application/json:
+              schema:
+                type: object
         default:
-          description: "Server error"
+          description: "Service cannot be changed"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/manifests/{id}/register:
     description: "Register the manifest of a service deployed by the updater"
@@ -143,11 +121,11 @@ paths:
           type: string
         description: "SHA-256 of the manifest in KV"
     post:
-      summary: "Register and approve manifest"
+      summary: "Register manifest"
       description: "Registers the manifest in the KV key `updater:manifest:{id}:{sha256}`, which only the updater writes"
       responses:
         '200':
-          description: "Registered. It is approved unless the user has rejected the service"
+          description: "Registered. The service stays disabled if the user has disabled it"
         '400':
           description: "Invalid manifest"
         '403':
@@ -618,18 +596,17 @@ components:
       type: object
       allOf:
         - $ref: '#/components/schemas/Manifest_V1'
+
+    RegisteredManifest:
+      allOf:
+        - $ref: '#/components/schemas/ManifestLatestVersion'
         - type: object
           properties:
-            approval_status:
-              type: string
-              enum:
-                - pending
-                - approved
-                - rejected
-              description: "Approval status of the manifest"
-            approval_updated_at:
-              type: number
-              description: "Timestamp when approval status was last updated"
+            enabled:
+              type: boolean
+              description: "Whether the service receives interactions and may use the API proxy"
+          required:
+            - enabled
 
     ManifestAnyVersion:
       type: object

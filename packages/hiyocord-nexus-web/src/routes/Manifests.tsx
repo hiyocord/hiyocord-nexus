@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import type { ManifestLatestVersion } from '../lib/types';
+import type { RegisteredManifest } from '../lib/types';
 import { useFetch } from '../hooks/use-fetch';
+import { StateBadge } from '../components/StateBadge';
 import './Manifests.css';
 
 export function Manifests() {
-  const [manifests, setManifests] = useState<ManifestLatestVersion[]>([]);
+  const [manifests, setManifests] = useState<RegisteredManifest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const client = useFetch();
@@ -108,15 +109,7 @@ export function Manifests() {
                 <div className="manifest-title-section">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <h3 className="manifest-name">{manifest.name}</h3>
-                    {(!manifest.approval_status || manifest.approval_status === 'pending') && (
-                      <span className="badge badge-pending">Pending</span>
-                    )}
-                    {manifest.approval_status === 'approved' && (
-                      <span className="badge badge-approved">Approved</span>
-                    )}
-                    {manifest.approval_status === 'rejected' && (
-                      <span className="badge badge-rejected">Rejected</span>
-                    )}
+                    <StateBadge enabled={manifest.enabled} />
                   </div>
                   <p className="manifest-id">{manifest.id}</p>
                 </div>

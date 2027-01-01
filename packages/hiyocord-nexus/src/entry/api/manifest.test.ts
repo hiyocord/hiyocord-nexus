@@ -49,14 +49,9 @@ describe('manifest registration', () => {
   };
   const approval = (id = ID) => JSON.parse(data.get(`approval:${id}`) ?? 'null')?.status;
 
-  it.each([ID, 'nexus_weather', 'NEXUS-WEATHER'])('refuses %s, which is managed by the updater, from anyone else', async (id) => {
-    expect(await post('/api/manifests', createManifest({ id }))).toBe(403);
+  it('has no endpoint to register services from outside', async () => {
+    expect(await post('/api/manifests', createManifest())).toBe(404);
     expect(data.size).toBe(0);
-  });
-
-  it('still accepts other services as pending', async () => {
-    expect(await post('/api/manifests', createManifest({ id: 'other' }))).toBe(200);
-    expect(approval('other')).toBe('pending');
   });
 
   it('registers only what the updater left, once', async () => {

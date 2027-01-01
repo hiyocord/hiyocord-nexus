@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { KVNamespace } from '@cloudflare/workers-types';
 import type { ManifestAnyVersion } from '@hiyocord/hiyocord-nexus-types';
 import type { ApplicationContext } from '../application-context';
-import { ApprovalStore } from '../infrastructure/approval';
+import { ServiceStateStore } from '../infrastructure/service-state';
 import { ManifestStore } from '../infrastructure/manifest';
-import { ManifestDeleteService, ManifestRegisterService, ManifestTrustedRegisterService } from './manifest';
-import { ManifestApprovalService, ManifestRejectionService } from './manifest-approval';
+import { ManifestDeleteService, ManifestEnableService, ManifestRegisterService } from './manifest';
 
 const createKV = () => {
   const storage = new Map<string, string>();
@@ -47,135 +46,85 @@ const createManifest = (id: string, override: Partial<ManifestAnyVersion> = {}) 
   ...override,
 }) as ManifestAnyVersion;
 
-describe('ManifestRegisterService', () => {
+describe('registered services', () => {
+  const GUILD = '100';
   let ctx: ApplicationContext;
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('[]'));
 
-  const register = async (manifest: ManifestAnyVersion) => (await ManifestRegisterService(ctx, manifest))();
-  const approve = (id: string) => ApprovalStore(ctx).set(id, { status: 'approved', updated_at: 0 });
-  const status = async (id: string) => (await ApprovalStore(ctx).get(id))?.status;
+  const register = (manifest: ManifestAnyVersion) => ManifestRegisterService(ctx, manifest);
+  const isEnabled = (id: string) => ServiceStateStore(ctx).isEnabled(id);
+  const withGuild = (id: string) => createManifest(id, {
+    application_commands: { global: [], guild: [{ name: `${id}-command`, description: 'test', type: 1, guild_id: [GUILD] }] },
+  } as Partial<ManifestAnyVersion>);
+  /** Names of the commands left on Discord, by URL suffix */
+  const commands = () => Object.fromEntries(fetchMock.mock.calls.map(([url, init]) => [
+    url.replace(/^.*app-id\//, ''),
+    JSON.parse(init.body as string).map((it: { name: string }) => it.name),
+  ]));
 
   beforeEach(async () => {
-    fetchMock.mockClear();
     vi.stubGlobal('fetch', fetchMock);
     ctx = createContext(createKV());
     await register(createManifest('target'));
     await register(createManifest('other'));
+    fetchMock.mockClear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('registers a new manifest as pending', async () => {
-    expect(await status('target')).toBe('pending');
+  it('enables a new service and registers its commands', async () => {
+    await register(createManifest('new'));
+    expect(await isEnabled('new')).toBe(true);
+    expect(commands()).toEqual({ commands: ['target-command', 'other-command', 'new-command'] });
+  });
+
+  it('replaces the manifest on update', async () => {
+    const permissions = [{ type: 'DISCORD_BOT' }] as ManifestAnyVersion['permissions'];
+    await register(createManifest('target', { permissions }));
+    expect((await ManifestStore(ctx).findById('target'))?.permissions).toEqual(permissions);
+  });
+
+  it('removes only the commands of a disabled service, and restores them', async () => {
+    await ManifestEnableService(ctx, 'target', false);
+    expect(await isEnabled('target')).toBe(false);
+    expect(commands()).toEqual({ commands: ['other-command'] });
+
+    await ManifestEnableService(ctx, 'target', true);
+    expect(await isEnabled('target')).toBe(true);
+    expect(commands()).toEqual({ commands: ['other-command', 'target-command'] });
+  });
+
+  it('keeps a service disabled on update until it is installed again', async () => {
+    await ManifestEnableService(ctx, 'target', false);
+    fetchMock.mockClear();
+    await register(createManifest('target', { description: 'updated' }));
+    expect(await isEnabled('target')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await register(createManifest('target', { public_key: 'new-key' }));
+    expect(await isEnabled('target')).toBe(true);
+  });
+
+  it.each([['pending', false], ['rejected', false], ['approved', true]])('treats a service left as %s as enabled: %s', async (status, expected) => {
+    await ctx.getManifestKv().put('approval:target', JSON.stringify({ status, updated_at: 0 }));
+    expect(await isEnabled('target')).toBe(expected);
+  });
+
+  it('returns false for an unknown service', async () => {
+    expect(await ManifestDeleteService(ctx, 'unknown')).toBe(false);
+    expect(await ManifestEnableService(ctx, 'unknown', true)).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the approval when nothing relevant changed', async () => {
-    await approve('target');
-    await register(createManifest('target', { description: 'updated' }));
-    expect(await status('target')).toBe('approved');
-  });
-
   it.each([
-    ['public_key', { public_key: 'other-key' }],
-    ['base_url', { base_url: 'https://attacker.example.com' }],
-    ['signature_algorithm', { signature_algorithm: 'rsa-pss-2048' }],
-    ['permissions', { permissions: [{ type: 'DISCORD_BOT' }] }],
-  ] as [string, Partial<ManifestAnyVersion>][])('requires approval again when %s changed', async (_, override) => {
-    await approve('target');
-    await register(createManifest('target', override));
-    expect(await status('target')).toBe('pending');
-  });
-
-  it('is already pending when the changed manifest is saved', async () => {
-    await approve('target');
-    const kv = ctx.getManifestKv();
-    const put = kv.put.bind(kv);
-    let statusAtSave: string | undefined;
-    kv.put = (async (key: string, value: string) => {
-      if (key === 'manifest:target') statusAtSave = await status('target');
-      await put(key, value);
-    }) as typeof kv.put;
-
-    await register(createManifest('target', { public_key: 'other-key' }));
-    expect(statusAtSave).toBe('pending');
-    expect((await ManifestStore(ctx).findById('target'))?.public_key).toBe('other-key');
-  });
-
-  it('keeps the commands of other approved services', async () => {
-    await approve('target');
-    await approve('other');
-    await register(createManifest('target', { public_key: 'other-key' }));
-
-    const commands = fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string)]);
-    expect(commands).toEqual([[
-      'https://discord.com/api/v10/applications/app-id/commands',
-      [expect.objectContaining({ name: 'other-command' })],
-    ]]);
-  });
-
-  describe('ManifestTrustedRegisterService', () => {
-    const permissions = [{ type: 'DISCORD_BOT' }] as ManifestAnyVersion['permissions'];
-
-    it('approves a new service and registers its commands', async () => {
-      await ManifestTrustedRegisterService(ctx, createManifest('service'));
-      expect(await status('service')).toBe('approved');
-      expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual([expect.objectContaining({ name: 'service-command' })]);
-    });
-
-    it.each([['approved'], ['pending']] as const)('approves changed permissions of an %s service', async (before) => {
-      await ApprovalStore(ctx).set('target', { status: before, updated_at: 0 });
-      await ManifestTrustedRegisterService(ctx, createManifest('target', { permissions }));
-      expect(await status('target')).toBe('approved');
-      expect((await ManifestStore(ctx).findById('target'))?.permissions).toEqual(permissions);
-    });
-
-    it('keeps a rejected service rejected until it is installed again', async () => {
-      await ApprovalStore(ctx).set('target', { status: 'rejected', updated_at: 0 });
-      await ManifestTrustedRegisterService(ctx, createManifest('target', { permissions }));
-      expect(await status('target')).toBe('rejected');
-      expect(fetchMock).not.toHaveBeenCalled();
-
-      await ManifestTrustedRegisterService(ctx, createManifest('target', { public_key: 'new-key' }));
-      expect(await status('target')).toBe('approved');
-    });
-  });
-
-  describe('Discord commands', () => {
-    const GUILD = '100';
-    const withGuild = (id: string) => createManifest(id, {
-      application_commands: { global: [], guild: [{ name: `${id}-command`, description: 'test', type: 1, guild_id: [GUILD] }] },
-    } as Partial<ManifestAnyVersion>);
-    /** Names of the commands left on Discord, by URL suffix */
-    const registered = () => Object.fromEntries(fetchMock.mock.calls.map(([url, init]) => [
-      url.replace(/^.*app-id\//, ''),
-      JSON.parse(init.body as string).map((it: { name: string }) => it.name),
-    ]));
-
-    it('does not register commands of services waiting for approval', async () => {
-      await ManifestApprovalService(ctx, 'target');
-      expect(registered()).toEqual({ commands: ['target-command'] });
-    });
-
-    it('keeps the commands of other approved services on rejection', async () => {
-      await register(withGuild('guild'));
-      await approve('other');
-      await approve('guild');
-      await ManifestRejectionService(ctx, 'target');
-      expect(registered()).toEqual({ commands: ['other-command'], [`guilds/${GUILD}/commands`]: ['guild-command'] });
-    });
-
-    it.each([
-      ['rejection', () => ManifestRejectionService(ctx, 'guild')],
-      ['deletion', async () => (await ManifestDeleteService(ctx, 'guild'))?.()],
-      ['update', () => register({ ...withGuild('guild'), application_commands: { global: [], guild: [] } })],
-    ])('removes commands from a guild that has no more commands on %s', async (_, change) => {
-      await register(withGuild('guild'));
-      await approve('guild');
-      await change();
-      expect(registered()).toEqual({ commands: [], [`guilds/${GUILD}/commands`]: [] });
-    });
+    ['disabled', () => ManifestEnableService(ctx, 'guild', false)],
+    ['deleted', () => ManifestDeleteService(ctx, 'guild')],
+    ['updated', () => register({ ...withGuild('guild'), application_commands: { global: [], guild: [] } })],
+  ])('removes commands from a guild that has no more commands when %s', async (_, change) => {
+    await register(withGuild('guild'));
+    await change();
+    expect(commands()).toEqual({ commands: ['target-command', 'other-command'], [`guilds/${GUILD}/commands`]: [] });
   });
 });

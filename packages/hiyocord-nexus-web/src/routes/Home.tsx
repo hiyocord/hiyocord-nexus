@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import type { ManifestLatestVersion } from '../lib/types';
+import type { RegisteredManifest } from '../lib/types';
 import { AutoUpdate } from '../components/AutoUpdate';
 import { useFetch } from '../hooks/use-fetch';
 import './Home.css';
 
 export function Home() {
-  const [manifests, setManifests] = useState<ManifestLatestVersion[]>([]);
+  const [manifests, setManifests] = useState<RegisteredManifest[]>([]);
   const [loading, setLoading] = useState(true);
   const client = useFetch();
 
