@@ -199,6 +199,9 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+                domain:
+                  type: string
+                  description: "Custom domain to assign to the service"
               required:
                 - repository
                 - values
@@ -260,6 +263,12 @@ paths:
                             type: string
                           error:
                             type: string
+                          domain:
+                            type: string
+                            description: "Assigned custom domain"
+                          warning:
+                            type: string
+                            description: "Problem to show to the user although the service was installed"
                         required:
                           - ok
                 required:
@@ -464,6 +473,101 @@ paths:
                   - result
         default:
           description: "Server error"
+
+  /api/services/{name}/domains:
+    description: "Custom domains assigned to an installed service"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+    get:
+      tags:
+        - Web API
+      summary: "Get custom domains"
+      responses:
+        '200':
+          description: "Hostnames"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  domains:
+                    type: array
+                    items:
+                      type: string
+                required:
+                  - domains
+        default:
+          description: "Domains cannot be read"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+        - Web API
+      summary: "Assign custom domain"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hostname:
+                  type: string
+              required:
+                - hostname
+      responses:
+        '200':
+          description: "Assigned. It may take a few minutes until the certificate is issued"
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: "Domain cannot be assigned"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/services/{name}/domains/{hostname}:
+    description: "Custom domain assigned to an installed service"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+      - name: hostname
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Hostname"
+    delete:
+      tags:
+        - Web API
+      summary: "Remove custom domain"
+      responses:
+        '200':
+          description: "Removed"
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: "Domain cannot be removed"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/services/{name}/updates:
     description: "Update results of a service written by the updater"

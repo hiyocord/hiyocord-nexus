@@ -21,11 +21,16 @@ describe('service install', () => {
   const settings = { inputs: [{ name: 'API_KEY', label: 'APIキー', help: '', secret: true, required: true, configured: false }] };
   const getSettings = vi.fn(async () => settings);
   const configure = vi.fn(async () => 'instance');
+  const getDomains = vi.fn(async () => ['app.example.com']);
+  const addDomain = vi.fn(async (): Promise<{ error?: string }> => ({}));
+  const removeDomain = vi.fn(async (): Promise<{ error?: string }> => ({}));
 
   beforeEach(() => {
     notify.mockClear();
     update.mockClear();
     configure.mockClear();
+    addDomain.mockClear();
+    removeDomain.mockClear();
     data = new Map();
     files = {
       'https://raw.githubusercontent.com/someone/weather/HEAD/hiyocord-service.json': descriptor,
@@ -37,7 +42,7 @@ describe('service install', () => {
     vi.unstubAllGlobals();
   });
 
-  const call = async (path: string, body?: object, { updater = true, login = true } = {}) => {
+  const call = async (path: string, body?: object, { updater = true, login = true, method = body ? 'POST' : 'GET' } = {}) => {
     const app = new Hono<HonoEnv>();
     service(app);
     const token = await sign({ user_id: '1', exp: Math.floor(Date.now() / 1000) + 60 }, 'secret', 'HS256');
@@ -52,8 +57,8 @@ describe('service install', () => {
     };
     const res = await app.request(
       path,
-      { method: body ? 'POST' : 'GET', headers, ...(body && { body: JSON.stringify(body) }) },
-      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify, update, getSettings, configure } }) }
+      { method, headers, ...(body && { body: JSON.stringify(body) }) },
+      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify, update, getSettings, configure, getDomains, addDomain, removeDomain } }) }
     );
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
@@ -193,6 +198,49 @@ describe('service install', () => {
     data.set('updater:configure:nexus-weather', JSON.stringify({ at: 10, ok: false, error: 'failed' }));
     expect((await call('/api/services/nexus-weather/settings/result?since=11')).body).toEqual({ result: null });
     expect((await call('/api/services/nexus-weather/settings/result?since=9')).body).toEqual({ result: { ok: false, error: 'failed' } });
+  });
+
+  it('passes the custom domain to the updater, and returns whether it was assigned', async () => {
+    expect((await call('/api/services', { ...request, domain: ' App.example.com ' })).status).toBe(202);
+    const [[, value]] = [...data] as [[string, string]];
+    expect(JSON.parse(value).domain).toBe('app.example.com');
+    data.set('updater:install:weather', JSON.stringify({ at: 10, ok: true, name: 'nexus-weather', warning: '使用中' }));
+    expect((await call('/api/services/installs/weather')).body).toEqual({ result: { ok: true, manifest_id: 'nexus-weather', warning: '使用中' } });
+  });
+
+  it.each(['https://app.example.com', 'app', 'app.example.com/x', ''])('refuses an invalid custom domain: %j', async (domain) => {
+    expect((await call('/api/services', { ...request, domain })).status).toBe(400);
+    expect((await call('/api/services/nexus-weather/domains', { hostname: domain })).status).toBe(400);
+    expect(data.size).toBe(0);
+    expect(addDomain).not.toHaveBeenCalled();
+  });
+
+  it('lists, adds and removes the custom domains of the service', async () => {
+    const path = '/api/services/nexus-weather/domains';
+    expect(await call(path)).toEqual({ status: 200, body: { domains: ['app.example.com'] } });
+    expect(await call(path, { hostname: 'b.example.com' })).toEqual({ status: 200, body: {} });
+    expect(addDomain).toHaveBeenCalledWith('nexus-weather', 'b.example.com');
+    expect(await call(`${path}/b.example.com`, undefined, { method: 'DELETE' })).toEqual({ status: 200, body: {} });
+    expect(removeDomain).toHaveBeenCalledWith('nexus-weather', 'b.example.com');
+  });
+
+  it('shows why the custom domain cannot be assigned', async () => {
+    addDomain.mockResolvedValueOnce({ error: '使われています' });
+    const path = '/api/services/nexus-weather/domains';
+    expect(await call(path, { hostname: 'b.example.com' })).toEqual({ status: 400, body: { error: '使われています' } });
+    addDomain.mockRejectedValueOnce(new Error('failed'));
+    expect((await call(path, { hostname: 'b.example.com' })).status).toBe(502);
+    getDomains.mockRejectedValueOnce(new TypeError('The RPC receiver does not implement the method "getDomains".'));
+    expect((await call(path)).body.error).toContain('updaterが古い');
+  });
+
+  it.each([[{ login: false }, 401], [{ updater: false }, 409]])('refuses to change custom domains: %j', async (options, status) => {
+    const path = '/api/services/nexus-weather/domains';
+    expect((await call(path, undefined, options)).status).toBe(status);
+    expect((await call(path, { hostname: 'b.example.com' }, options)).status).toBe(status);
+    expect((await call(`${path}/b.example.com`, undefined, { ...options, method: 'DELETE' })).status).toBe(status);
+    expect(addDomain).not.toHaveBeenCalled();
+    expect(removeDomain).not.toHaveBeenCalled();
   });
 
   it('returns the last result and the recent logs of the service', async () => {
