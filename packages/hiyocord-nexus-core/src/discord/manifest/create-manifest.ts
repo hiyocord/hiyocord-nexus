@@ -44,9 +44,10 @@ export function createManifest(
         name_localizations: null,
         description: opt.description,
         description_localizations: null,
-        autocomplete: opt.autocomplete ?? null,
-        min_length: opt.min_length ?? null,
-        max_length: opt.max_length ?? null,
+        // optionの種類によっては持たない項目
+        autocomplete: "autocomplete" in opt ? opt.autocomplete ?? null : null,
+        min_length: "min_length" in opt ? opt.min_length ?? null : null,
+        max_length: "max_length" in opt ? opt.max_length ?? null : null,
         required: opt.required ?? null
       }))
   }
