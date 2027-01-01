@@ -1,13 +1,3 @@
-.auto-update {
-  margin-top: 3rem;
-}
-
-.auto-update h3 {
-  margin: 0 0 1rem 0;
-  font-size: 1.25rem;
-  color: #2c2f33;
-}
-
 .auto-update dl {
   margin: 0;
   display: grid;
@@ -46,7 +36,7 @@
   margin: 0.5rem 0 0 0;
 }
 
-.auto-update-consent {
+.auto-update-button {
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 4px;
@@ -56,7 +46,45 @@
   cursor: pointer;
 }
 
-.auto-update-consent:disabled {
+.auto-update-button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.auto-update-notice {
+  display: block;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.5rem;
+  background: white;
+  border: 1px solid #e3e5e8;
+  border-left: 4px solid #d83c3e;
+  border-radius: 8px;
+  color: #2c2f33;
+  text-decoration: none;
+}
+
+.auto-update-notice:hover {
+  text-decoration: underline;
+}
+
+.auto-update .update-logs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.update-logs li {
+  padding: 0.5rem 0;
+  border-top: 1px solid #e3e5e8;
+  overflow-wrap: anywhere;
+}
+
+.update-logs time {
+  display: block;
+  font-size: 0.875rem;
+  color: #72767d;
+}
+
+.auto-update .update-logs-title {
+  margin: 1.5rem 0 0.5rem 0;
 }

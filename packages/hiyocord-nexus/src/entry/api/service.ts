@@ -3,10 +3,16 @@ import { z } from "zod";
 import { sValidator } from "@hono/standard-validator";
 import { HonoEnv } from "../../types";
 import { requireAuth } from "../../middlewares/auth";
+import { createApplicationContext } from "../../application-context";
+import { ManifestStore } from "../../infrastructure/manifest";
 import { findService, permissionSchema, ServiceSourceError } from "../../usecase/service-source";
 
 const REQUEST_PREFIX = "updater:request:";
 const RESULT_PREFIX = "updater:install:";
+const STATUS_PREFIX = "updater:status:";
+const LOG_PREFIX = "updater:log:";
+
+const MAX_LOGS = 20;
 
 const requestSchema = z.object({
   repository: z.string(),
@@ -58,6 +64,26 @@ export default (app: Hono<HonoEnv>) => {
     if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていません" }, 409);
     await c.env.UPDATER.update(c.req.param("name"), c.req.valid("json").permissions);
     return c.json({}, 202);
+  });
+
+  /** 定期実行を待たずに更新する。更新中の場合、updaterは新しい更新を開始しない。どちらの場合も、requested_atより後に結果が記録される */
+  app.post("/api/services/:name/update", requireAuth, async (c) => {
+    if (!c.env.UPDATER) return c.json({ error: "updaterが接続されていません" }, 409);
+    const name = c.req.param("name");
+    if (!(await ManifestStore(createApplicationContext(c)).findById(name))) return c.json({ error: "サービスが見つかりません" }, 404);
+    const requested_at = Date.now();
+    await c.env.UPDATER.update(name, []);
+    return c.json({ requested_at }, 202);
+  });
+
+  /** 最新の更新結果と、新しい順の履歴。履歴を残さない古いupdaterでは、履歴は空になる */
+  app.get("/api/services/:name/updates", requireAuth, async (c) => {
+    const name = c.req.param("name");
+    const status = await c.env.KV.get<Record<string, unknown>>(`${STATUS_PREFIX}${name}`, "json");
+    // キーの末尾は更新の開始日時(ミリ秒)なので、名前の順が古い順になる
+    const { keys } = await c.env.KV.list({ prefix: `${LOG_PREFIX}${name}:` });
+    const logs = await Promise.all(keys.slice(-MAX_LOGS).reverse().map((it) => c.env.KV.get(it.name, "json")));
+    return c.json({ status: status && { ...status, name }, logs: logs.filter((it) => it !== null) }, 200);
   });
 
   /** 追加の結果。完了していなければnullを返す */

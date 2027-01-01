@@ -25,6 +25,9 @@ export function Layout() {
             <Link to="/manifests" className="nav-link">
               Services
             </Link>
+            <Link to="/updater" className="nav-link">
+              Updater
+            </Link>
             <button onClick={handleLogout} className="logout-button">
               ログアウト
             </button>

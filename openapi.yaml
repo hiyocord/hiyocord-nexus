@@ -308,6 +308,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/services/{name}/update:
+    description: "Update a service without waiting for the scheduled run"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+    post:
+      tags:
+        - Web API
+      summary: "Update service"
+      responses:
+        '202':
+          description: "Update started, or already in progress. It is held if it needs more permissions"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requested_at:
+                    type: number
+                    description: "The update has finished when the status is newer than this"
+                required:
+                  - requested_at
+        default:
+          description: "Update cannot be started"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/services/{name}/updates:
+    description: "Update results of a service written by the updater"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+    get:
+      tags:
+        - Web API
+      summary: "Get update results"
+      responses:
+        '200':
+          description: "Last result and recent logs, newest first"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    oneOf:
+                      - type: "null"
+                      - $ref: '#/components/schemas/AutoUpdateStatus'
+                  logs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UpdateLog'
+                required:
+                  - status
+                  - logs
+        default:
+          description: "Server error"
+
   /api/auto-update:
     description: "Last results written by the updater"
     get:
@@ -560,6 +628,26 @@ components:
         - at
         - ok
 
+    UpdateLog:
+      type: object
+      properties:
+        at:
+          type: number
+          description: "When the update finished (Unix time in milliseconds)"
+        ok:
+          type: boolean
+        from:
+          type: string
+          description: "Release version before the update"
+        to:
+          type: string
+          description: "Release version to update to. Missing if the update failed before it was known"
+        error:
+          type: string
+      required:
+        - at
+        - ok
+
     NexusHealth:
       type: object
       properties:
@@ -622,6 +710,9 @@ components:
           type: string
           description: "Manifest schema version."
           pattern: "^1\\.[0-9]\\.[0-9]$"
+        service_version:
+          type: string
+          description: "Release version of the service, set by the updater. Missing until an updater that supports it registers the service"
         id:
           type: string
           description: "Unique identifier for the application"

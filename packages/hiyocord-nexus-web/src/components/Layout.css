@@ -81,6 +81,15 @@
   .nav {
     width: 100%;
     justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .nav-link {
+    padding: 0.5rem;
+  }
+
+  .logout-button {
+    white-space: nowrap;
   }
 
   .main {
