@@ -1,5 +1,17 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.7.0
+
+### Minor Changes
+
+- [#236](https://github.com/hiyocord/hiyocord-nexus/pull/236) [`13605c0`](https://github.com/hiyocord/hiyocord-nexus/commit/13605c0dbe369a9292537f08478729da3d9952dc) Thanks [@kurages](https://github.com/kurages)! - サービスの権限が増える更新に、管理画面で同意できるようにする
+
+### Patch Changes
+
+- Updated dependencies [[`13605c0`](https://github.com/hiyocord/hiyocord-nexus/commit/13605c0dbe369a9292537f08478729da3d9952dc)]:
+  - @hiyocord/hiyocord-nexus-types@0.8.0
+  - @hiyocord/hiyocord-nexus-core@0.9.1
+
 ## 0.6.0
 
 ### Minor Changes
