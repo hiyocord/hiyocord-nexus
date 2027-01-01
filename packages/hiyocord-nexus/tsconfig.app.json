@@ -1,5 +1,9 @@
 {
   "extends": "@hiyocord/tsconfig/workers/tsconfig.json",
+  "compilerOptions": {
+    "target": "esnext",
+    "skipLibCheck": true
+  },
   "include": [
     "src/**/*"
   ]
