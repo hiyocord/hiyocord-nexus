@@ -1,5 +1,13 @@
 # @hiyocord/hiyocord-nexus-core
 
+## 0.8.6
+
+### Patch Changes
+
+- [#218](https://github.com/hiyocord/hiyocord-nexus/pull/218) [`fe03f41`](https://github.com/hiyocord/hiyocord-nexus/commit/fe03f41289043af188d02365a02ee62201263b91) Thanks [@kurages](https://github.com/kurages)! - コマンドのoptionの型エラーを修正
+- Updated dependencies [[`c34d6aa`](https://github.com/hiyocord/hiyocord-nexus/commit/c34d6aaad0211de8764d4f31c73b1a5bd813dfa1)]:
+  - @hiyocord/hiyocord-nexus-types@0.5.4
+
 ## 0.8.5
 
 ### Patch Changes
