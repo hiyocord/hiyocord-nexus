@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-cli
 
+## 0.3.0
+
+### Minor Changes
+
+- [#238](https://github.com/hiyocord/hiyocord-nexus/pull/238) [`4ea2fc4`](https://github.com/hiyocord/hiyocord-nexus/commit/4ea2fc416a86de5d433b5e6b8988de5c1c829090) Thanks [@kurages](https://github.com/kurages)! - **破壊的変更**: 認証なしでサービスを登録できるAPI(`POST /api/manifests`)と、CLIの `manifest` コマンドを削除する。サービスは、管理画面の「サービスを追加」からだけ追加できる。承認と却下は、有効と無効の切り替えに置き換える
+
 ## 0.2.6
 
 ### Patch Changes
