@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { ManifestLatestVersion } from '../lib/types';
+import { AutoUpdate } from '../components/AutoUpdate';
 import { useFetch } from '../hooks/use-fetch';
 import './Home.css';
 
@@ -85,6 +86,8 @@ export function Home() {
           <span className="action-arrow">→</span>
         </Link>
       </div>
+
+      <AutoUpdate />
     </div>
   );
 }

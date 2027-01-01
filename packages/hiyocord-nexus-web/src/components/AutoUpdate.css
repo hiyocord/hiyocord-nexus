@@ -1,0 +1,38 @@
+.auto-update {
+  margin-top: 3rem;
+}
+
+.auto-update h3 {
+  margin: 0 0 1rem 0;
+  font-size: 1.25rem;
+  color: #2c2f33;
+}
+
+.auto-update dl {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auto-update-item {
+  background: white;
+  border: 1px solid #e3e5e8;
+  border-left: 4px solid #3ba55c;
+  border-radius: 8px;
+  padding: 1rem 1.5rem;
+}
+
+.auto-update-warning {
+  border-left-color: #d83c3e;
+}
+
+.auto-update dt {
+  font-weight: 600;
+  color: #2c2f33;
+}
+
+.auto-update dd {
+  margin: 0.25rem 0 0 0;
+  color: #4f545c;
+  overflow-wrap: anywhere;
+}

@@ -125,6 +125,24 @@ paths:
         default:
           description: "Server error"
 
+  /api/auto-update:
+    description: "Last results written by the updater"
+    get:
+      tags:
+        - Web API
+      summary: "Get auto update status"
+      responses:
+        '200':
+          description: "Status of each updated Worker. Empty if no updater is installed"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutoUpdateStatus'
+        default:
+          description: "Server error"
+
   /.well-known/nexus-public-key:
     description: "Endpoint to retrieve Nexus public key for signature verification"
     get:
@@ -266,6 +284,30 @@ paths:
 
 components:
   schemas:
+    AutoUpdateStatus:
+      type: object
+      properties:
+        name:
+          type: string
+          description: "Worker name"
+        at:
+          type: number
+          description: "When the last run finished (Unix time in milliseconds)"
+        ok:
+          type: boolean
+        version:
+          type: string
+          description: "Installed release version"
+        reason:
+          type: string
+          description: "Why nothing was updated"
+        error:
+          type: string
+      required:
+        - name
+        - at
+        - ok
+
     NexusHealth:
       type: object
       properties:
