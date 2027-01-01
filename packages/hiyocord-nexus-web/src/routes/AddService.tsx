@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
+import { PermissionList } from '../components/PermissionList';
 import { useFetch } from '../hooks/use-fetch';
 import './AddService.css';
 
@@ -91,7 +92,7 @@ export function AddService() {
         <form onSubmit={install(state.preview)} autoComplete="off">
           <Summary preview={state.preview} />
           <p className="add-service-warning">
-            ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。更新で権限が変わる場合も、確認は行われません。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
+            ⚠️ サービスでは開発者が作成したコードが実行され、更新も自動で適用されます。ただし、権限が増える更新は、管理画面で同意するまで適用されません。hiyocordは内容を審査していません。開発者を信頼できる場合にのみ追加してください。
           </p>
           {state.preview.inputs.map(({ name, label, help, secret, required }) => (
             <div key={name}>
@@ -144,16 +145,7 @@ function Summary({ preview: { name, description, repository, version, permission
       <dd><a href={repository} target="_blank" rel="noreferrer">{repository}</a></dd>
       <dt>要求する権限</dt>
       <dd>
-        {permissions.length === 0 && 'なし'}
-        <ul>
-          {permissions.map((it, i) =>
-            it.type === 'DISCORD_BOT' ? (
-              <li key={i}><strong>Botが実行できるすべての操作</strong></li>
-            ) : (
-              Object.entries(it.scopes).map(([path, methods]) => <li key={`${i}${path}`}><code>{methods.join(', ')} {path}</code></li>)
-            )
-          )}
-        </ul>
+        <PermissionList permissions={permissions} />
       </dd>
     </dl>
   );

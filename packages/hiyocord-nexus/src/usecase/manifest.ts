@@ -110,7 +110,7 @@ export const ManifestDeleteService = async (ctx: ApplicationContext, manifestId:
 
 /**
  * updaterがデプロイしたサービスのマニフェストを、承認済みとして登録する
- * 利用者はサービスを追加するときに内容を確認しているので、更新で権限が変わった場合も承認を求めない
+ * 追加するときと、更新で権限が増えるときに、利用者が同意しているので、改めて承認を求めない
  */
 export const ManifestTrustedRegisterService = async (ctx: ApplicationContext, manifest: ManifestLatestVersion) => {
   const manifestStore = ManifestStore(ctx)

@@ -1,3 +1,4 @@
+import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
 import type { KVNamespace, WorkerVersionMetadata } from '@cloudflare/workers-types';
 import { Hono } from "hono";
 
@@ -5,7 +6,11 @@ export type HonoEnv = {
   Bindings: {
     KV: KVNamespace;
     /** updaterが接続されている場合にだけ存在する。KVに書き込んだ依頼の処理を開始させる */
-    UPDATER?: { notify(key: string): Promise<unknown> };
+    UPDATER?: {
+      notify(key: string): Promise<unknown>;
+      /** 権限の追加に同意し、保留中の更新を開始させる */
+      update(name: string, permissions: ServicePreview["permissions"]): Promise<unknown>;
+    };
     CF_VERSION_METADATA?: WorkerVersionMetadata;
     DISCORD_APPLICATION_ID: string;
     DISCORD_BOT_TOKEN: string;

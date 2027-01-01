@@ -16,6 +16,14 @@ describe('describeStatus', () => {
     expect(text).toContain('署名が正しくありません');
   });
 
+  it('asks for consent while an update is pending', () => {
+    const pending = { version: '0.3.0', permissions: [{ type: 'DISCORD_BOT' as const }] };
+    const { level, text } = describeStatus({ ...status, pending }, HOUR);
+    expect(level).toBe('warning');
+    expect(text).toContain('0.3.0への更新には');
+    expect(text).toContain('現在のバージョン(0.2.0)');
+  });
+
   it('warns when the updater has stopped, whatever the last result was', () => {
     for (const ok of [true, false]) {
       expect(describeStatus({ ...status, ok }, 72 * HOUR).text).toContain('停止しています(最後の確認: 3日前)');

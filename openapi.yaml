@@ -289,6 +289,47 @@ paths:
         default:
           description: "Server error"
 
+  /api/services/{name}/consent:
+    description: "Consent to the additional permissions of a pending update"
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "Worker name"
+    post:
+      tags:
+        - Web API
+      summary: "Consent to pending update"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permissions:
+                  type: array
+                  description: "Permissions shown to the user"
+                  items:
+                    $ref: '#/components/schemas/Permission'
+              required:
+                - permissions
+      responses:
+        '202':
+          description: "Update started. It is held again if it needs more permissions than these"
+          content:
+            application/json:
+              schema:
+                type: object
+        default:
+          description: "Update cannot be started"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/auto-update:
     description: "Last results written by the updater"
     get:
@@ -523,6 +564,19 @@ components:
           description: "Why nothing was updated"
         error:
           type: string
+        pending:
+          type: object
+          description: "Update waiting for the user to consent to additional permissions"
+          properties:
+            version:
+              type: string
+            permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+          required:
+            - version
+            - permissions
       required:
         - name
         - at

@@ -17,9 +17,11 @@ describe('service install', () => {
   let files: Record<string, unknown>;
   let data: Map<string, string>;
   const notify = vi.fn(async () => ({}));
+  const update = vi.fn(async () => 'instance');
 
   beforeEach(() => {
     notify.mockClear();
+    update.mockClear();
     data = new Map();
     files = {
       'https://raw.githubusercontent.com/someone/weather/HEAD/hiyocord-service.json': descriptor,
@@ -43,7 +45,7 @@ describe('service install', () => {
     const res = await app.request(
       path,
       { method: body ? 'POST' : 'GET', headers, ...(body && { body: JSON.stringify(body) }) },
-      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify } }) }
+      { KV, JWT_SECRET: 'secret', ...(updater && { UPDATER: { notify, update } }) }
     );
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
@@ -92,6 +94,21 @@ describe('service install', () => {
     data.set('updater:install:weather', JSON.stringify({ at: 10, ok: true, name: 'nexus-weather', version: '1.0.0' }));
     expect((await call('/api/services/installs/weather?since=11')).body).toEqual({ result: null });
     expect((await call('/api/services/installs/weather?since=9')).body).toEqual({ result: { ok: true, manifest_id: 'nexus-weather' } });
+  });
+
+  it('passes only the permissions the user has seen to the updater', async () => {
+    const permissions = [{ type: 'DISCORD_API_SCOPE', scopes: { '/channels/:id/messages': ['POST'] } }];
+    expect((await call('/api/services/nexus-weather/consent', { permissions })).status).toBe(202);
+    expect(update).toHaveBeenCalledWith('nexus-weather', permissions);
+  });
+
+  it.each([
+    ['without login', { permissions: [] }, { login: false }, 401],
+    ['without an updater', { permissions: [] }, { updater: false }, 409],
+    ['for unknown permissions', { permissions: [{ type: 'OTHER' }] }, {}, 400],
+  ])('refuses consent %s', async (_, body, options, status) => {
+    expect((await call('/api/services/nexus-weather/consent', body, options)).status).toBe(status);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('requires login and an updater', async () => {

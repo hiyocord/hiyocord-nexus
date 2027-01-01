@@ -1,3 +1,11 @@
+import type { ServicePreview } from '@hiyocord/hiyocord-nexus-types';
+
+/** 権限が増えるため、利用者の同意を待っている更新 */
+export interface PendingUpdate {
+  version: string;
+  permissions: ServicePreview['permissions'];
+}
+
 export interface AutoUpdateStatus {
   name: string;
   /** 最後に実行が完了した日時(ミリ秒) */
@@ -6,6 +14,7 @@ export interface AutoUpdateStatus {
   version?: string;
   reason?: string;
   error?: string;
+  pending?: PendingUpdate;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -13,7 +22,7 @@ const DAY = 24 * HOUR;
 // 定期実行は1日1回。1回の遅れや失敗では警告しない
 const STOPPED_AFTER = 3 * DAY;
 
-export function describeStatus({ at, ok, version, reason, error }: AutoUpdateStatus, now: number) {
+export function describeStatus({ at, ok, version, reason, error, pending }: AutoUpdateStatus, now: number) {
   const elapsed = Math.max(0, now - at);
   const ago = elapsed < HOUR ? '1時間以内' : elapsed < DAY ? `${Math.floor(elapsed / HOUR)}時間前` : `${Math.floor(elapsed / DAY)}日前`;
   if (elapsed >= STOPPED_AFTER) {
@@ -21,6 +30,9 @@ export function describeStatus({ at, ok, version, reason, error }: AutoUpdateSta
   }
   if (!ok) {
     return { level: 'warning', text: `前回の更新に失敗しました(${ago})。次回の定期実行時に再試行します。${error ?? ''}` };
+  }
+  if (pending) {
+    return { level: 'warning', text: `${pending.version}への更新には、権限の追加への同意が必要です。同意するまで、現在のバージョン(${version})で動作します。` };
   }
   return { level: 'ok', text: `正常(${[version, reason, `確認: ${ago}`].filter(Boolean).join('、')})` };
 }
