@@ -8,7 +8,15 @@ hiyocordのサービスを開発するためのコマンドです。
 | `hiyocord smoke <releaseDir> [--scenario <file>]` | 成果物をローカルで起動し、updaterの動作確認とnexusからの操作に応答するか確認する |
 | `hiyocord gen-key [--format text\|json]` | Ed25519の鍵を作る |
 
-`pack` は、`hiyocord-service.json` があるディレクトリで実行します。`smoke` には `wrangler` が必要です。
+`pack` は、`hiyocord-service.json` があるディレクトリで実行します。
+
+## 対応しているツール
+`cf` と `wrangler` のどちらのプロジェクトでも使えます。
+
+- `pack` は、ビルドの出力の形式を自動で判別する
+- `smoke` は、インストールされているものを自動で判別し、ソースコードではなく成果物を起動する
+  - `@cloudflare/vite-plugin` 2以降: Viteのpreviewを使う(`cf dev` は、ソースコードを開発用に変換するため使わない)。D1のマイグレーションには `cf` も必要
+  - それ以外: `wrangler dev` を使う
 
 ## サービス固有の確認
 `smoke` の共通の確認に続けて、`--scenario` で指定したファイルの処理を実行できます。exportはすべて省略できます。

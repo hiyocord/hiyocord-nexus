@@ -97,6 +97,82 @@ describe('hiyocord', () => {
     expect(stderr).toContain(message);
   });
 
+  describe('with the build output of cf', () => {
+    const output = 'app/.cloudflare/output/v1';
+    const setupCf = (config = {}, files: Record<string, string> = {}) => {
+      setup({}, {
+        [`${output}/config.json`]: '{}',
+        [`${output}/workers/default/worker.config.json`]: JSON.stringify({
+          name: 'example',
+          compatibilityDate: '2026-08-20',
+          compatibilityFlags: ['nodejs_compat'],
+          observability: { enabled: true, logs: { headSamplingRate: 1 } },
+          env: { VERSION: { type: 'version-metadata' }, DATA: { type: 'kv' }, DB: { type: 'd1' }, KEY: { type: 'secret' } },
+          manifest: { type: 'partial', mainModule: 'index.js', modules: {} },
+          ...config,
+        }),
+        [`${output}/workers/default/bundle/index.js`]: 'export default {}',
+        [`${output}/workers/default/assets/manifest.js`]: `export default {
+          registry: { get: () => [] },
+          service: { name: 'Example', description: '', permissions: [] },
+        };`,
+        ...files,
+      });
+      rmSync(join(dir, 'app/.wrangler'), { recursive: true });
+    };
+
+    it('packs a service', () => {
+      setupCf(
+        { assets: { notFoundHandling: 'single-page-application', runWorkerFirst: ['/api/*'] } },
+        { [`${output}/workers/default/assets/index.html`]: '<html></html>', 'app/migrations/DB/0001_init.sql': 'SELECT 1;' }
+      );
+      expect(pack()).toMatchObject({ status: 0 });
+      expect(listFiles()).toEqual([
+        'assets/', 'assets/index.html',
+        'migrations/', 'migrations/DB/', 'migrations/DB/0001_init.sql',
+        'worker/', 'worker/index.js',
+      ]);
+      expect(readRelease().worker).toEqual({
+        main_module: 'index.js',
+        compatibility_date: '2026-08-20',
+        compatibility_flags: ['nodejs_compat'],
+        observability: { enabled: true, logs: { head_sampling_rate: 1 } },
+        bindings: [
+          { type: 'kv_namespace', name: 'DATA' },
+          { type: 'd1', name: 'DB' },
+          { type: 'version_metadata', name: 'VERSION' },
+        ],
+        assets: { not_found_handling: 'single-page-application', run_worker_first: ['/api/*'] },
+      });
+    });
+
+    const VERSION = { type: 'version-metadata' };
+    it.each([
+      ['an assets binding', { env: { VERSION, ASSETS: { type: 'assets' } } }, 'binding'],
+      ['a KV id', { env: { VERSION, KV: { type: 'kv', id: 'x' } } }, 'KV'],
+      ['a D1 id', { env: { VERSION, DB: { type: 'd1', id: 'x' } } }, 'D1'],
+      ['vars', { env: { VERSION, A: { type: 'text', value: 'x' } } }, 'vars'],
+      ['an unsupported binding', { env: { VERSION, R2: { type: 'r2' } } }, 'r2'],
+      ['crons', { triggers: [{ type: 'scheduled', schedule: '* * * * *' }] }, 'cron'],
+      ['routes', { triggers: [{ type: 'fetch', pattern: 'example.com/*' }] }, 'routes'],
+      ['domains', { domains: ['example.com'] }, 'routes'],
+      ['exports', { exports: { Counter: { type: 'durable-object', storage: 'sqlite' } } }, 'exports'],
+    ])('rejects %s', (_, config, message) => {
+      setupCf(config);
+      const { status, stderr } = pack();
+      expect(status).toBe(1);
+      expect(stderr).toContain('配布できません');
+      expect(stderr).toContain(message);
+    });
+
+    it('rejects ambiguous build outputs', () => {
+      setup({}, { [`${output}/config.json`]: '{}' });
+      const { status, stderr } = pack();
+      expect(status).toBe(1);
+      expect(stderr).toContain('2つあります');
+    });
+  });
+
   it('generates a key', () => {
     const { status, stdout } = run('gen-key', '--format', 'json');
     expect(status).toBe(0);
