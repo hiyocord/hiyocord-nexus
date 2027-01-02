@@ -1,4 +1,4 @@
-import { defineCommand, } from "./command.js";
+import { defineCommand } from "./command.js";
 
 
 const base64 = {
@@ -15,7 +15,8 @@ export default defineCommand("gen-key",
         type: "string",
         default: "text"
       }
-    }
+    },
+    usage: "[--format text|json]"
   },
   async ({ values }) => {
     const keyPair = await crypto.subtle.generateKey(
@@ -37,13 +38,11 @@ export default defineCommand("gen-key",
         "private_key": privateKey
       }
       console.log(JSON.stringify(result))
-      return 0;
+      return;
     }
 
     console.log(`public key: ${publicKey}`);
     console.log(`private key: ${privateKey}`);
     console.log("algorithm: ed25519");
-
-    return 0;
   }
 )
