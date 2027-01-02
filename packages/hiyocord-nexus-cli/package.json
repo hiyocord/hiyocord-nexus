@@ -9,7 +9,10 @@
     "build": "tsc"
   },
   "bin": {
-    "gen-key": "dist/index.js"
+    "hiyocord": "dist/index.js"
+  },
+  "dependencies": {
+    "@hiyocord/hiyocord-nexus-core": "^0.9.5"
   },
   "files": [
     "dist",
