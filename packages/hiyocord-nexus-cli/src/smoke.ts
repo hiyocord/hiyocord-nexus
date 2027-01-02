@@ -7,24 +7,7 @@ import { pathToFileURL } from "node:url";
 import { getAlgorithm, signRequest } from "@hiyocord/hiyocord-nexus-core";
 import { defineCommand } from "./command.js";
 import { detectRuntime, HOST, PORT, type ReleaseWorker } from "./runtime.js";
-
-type Request = (path: string, init?: RequestInit) => Promise<Response>;
-type Nexus = { url: string; close: () => void };
-
-/** サービスごとの確認。すべて省略できる */
-export interface Scenario<T extends Nexus = Nexus> {
-  /** 利用者に入力してもらう値。省略した値は "dummy" になる */
-  inputs?: Record<string, string>;
-  /** nexusの代わりに、サービスからのリクエストを受け付けるサーバーを起動する */
-  startNexus?: () => Promise<T>;
-  /** 共通の確認が終わった後に呼び出される */
-  run?: (context: {
-    /** nexusと同じように、署名した操作を送る */
-    interact: (interaction: object, sign?: boolean) => Promise<Response>;
-    request: Request;
-    nexus: T | undefined;
-  }) => Promise<void>;
-}
+import type { Nexus, Request, Scenario } from "./scenario.js";
 
 const toUrl = (path: string) => `http://${HOST}:${PORT}${path}`;
 const request: Request = (path, init) => fetch(toUrl(path), { ...init, signal: AbortSignal.timeout(10_000) });

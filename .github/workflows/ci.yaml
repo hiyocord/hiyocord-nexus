@@ -28,7 +28,7 @@ jobs:
       - name: build
         run: npm run build
       - name: pack release artifact
-        run: node scripts/release/pack.mjs packages/hiyocord-nexus release
+        run: node scripts/release/pack.ts packages/hiyocord-nexus release
       - uses: actions/upload-artifact@v7
         with:
           name: release

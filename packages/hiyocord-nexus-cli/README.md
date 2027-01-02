@@ -21,15 +21,19 @@ hiyocordのサービスを開発するためのコマンドです。
 ## サービス固有の確認
 `smoke` の共通の確認に続けて、`--scenario` で指定したファイルの処理を実行できます。exportはすべて省略できます。
 
-```js
+```ts
+import type { Nexus, Scenario } from "@hiyocord/hiyocord-nexus-cli/scenario";
+
 // 利用者に入力してもらう値。省略した値は "dummy" になる
-export const inputs = { API_KEY: "test" };
+export const inputs: Scenario["inputs"] = { API_KEY: "test" };
 
 // nexusの代わりに、サービスからのリクエストを受け付けるサーバーを起動する
-export async function startNexus() {
+export async function startNexus(): Promise<Nexus> {
   return { url: "http://127.0.0.1:12345", close: () => {} };
 }
 
 // interactは署名した操作を送り、requestはサービスのパスを直接呼び出す
-export async function run({ interact, request, nexus }) {}
+export const run: Scenario["run"] = async ({ interact, request, nexus }) => {};
 ```
+
+TypeScriptのファイルは、Node.jsがそのまま実行します。`enum` など、型を取り除くだけでは動かない構文は使えません。
