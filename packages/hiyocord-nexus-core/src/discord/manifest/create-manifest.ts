@@ -1,8 +1,4 @@
-import type {
-  InteractionHandlerRegistry,
-  ApplicationCommandHandler,
-  DeferredApplicationCommandHandler,
-} from "@hiyocord/discord-interaction-client";
+import type { ApplicationCommandMetadata, InteractionHandlerRegistry } from "@hiyocord/discord-interaction-client";
 import type { NexusManifest, CreateManifestOptions } from "./types";
 import type { ManifestLatestVersion } from "@hiyocord/hiyocord-nexus-types";
 import { InteractionType } from "discord-api-types/v10";
@@ -16,8 +12,8 @@ import { InteractionType } from "discord-api-types/v10";
  *
  * @example
  * ```typescript
- * const registry = new DefaultInteractionHandlerRegistry();
- * registry.register(InteractionType.ApplicationCommand, myCommandHandler);
+ * const registry = new SimpleInteractionHandlerRegistry();
+ * registry.register(createSlashCommand("hello", "挨拶する").handler(async (c) => createBuilder(c).reply().content("hello").build()));
  *
  * const manifest = createManifest(registry, {
  *   id: "my-discord-bot",
@@ -31,29 +27,30 @@ export function createManifest(
   registry: InteractionHandlerRegistry,
   options: CreateManifestOptions,
 ): NexusManifest {
-  // Get all ApplicationCommand handlers from registry
-  const handlers: (ApplicationCommandHandler | DeferredApplicationCommandHandler)[] = registry.get(InteractionType.ApplicationCommand);
+  const commands = registry.get(InteractionType.ApplicationCommand).map(({ metadata }) => ({
+    ...metadata,
+    guildIds: (typeof metadata.guildIds === "function" ? metadata.guildIds() : metadata.guildIds) ?? [],
+  }));
 
   // 項目を選んでコピーすると、choicesやサブコマンドの内容などが欠落するため、そのまま渡す。
   // 翻訳文の値がnullになり得るかという点だけ型が異なるが、Discordはどちらも受け付ける
-  const getOptions = (it: ApplicationCommandHandler | DeferredApplicationCommandHandler) =>
-    (it.options ?? null) as NonNullable<ManifestLatestVersion["application_commands"]["global"][number]["options"]> | null;
+  const getOptions = ({ options }: ApplicationCommandMetadata) =>
+    (options ?? null) as NonNullable<ManifestLatestVersion["application_commands"]["global"][number]["options"]> | null;
 
-  // Convert handlers to Nexus command definitions
   // サーバーの指定がなければ、全サーバー用のコマンドにする
-  const globalCommands = handlers.filter(it => !it.guildIds?.length).map(it => {
+  const globalCommands = commands.filter(it => it.guildIds.length === 0).map(it => {
     return {
       name: it.name,
       description: it.description,
       options: getOptions(it)
     } satisfies ManifestLatestVersion["application_commands"]["global"][number]
   });
-  const guildCommands = handlers.filter(it => it.guildIds?.length).map(
+  const guildCommands = commands.filter(it => it.guildIds.length > 0).map(
     it => {
       return {
         name: it.name,
         description: it.description,
-        guild_id: it.guildIds!,
+        guild_id: it.guildIds,
         options: getOptions(it)
       } satisfies ManifestLatestVersion["application_commands"]["guild"][number];
     },
