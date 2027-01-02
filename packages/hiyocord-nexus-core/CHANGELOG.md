@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-core
 
+## 0.10.0
+
+### Minor Changes
+
+- [#256](https://github.com/hiyocord/hiyocord-nexus/pull/256) [`09c5a45`](https://github.com/hiyocord/hiyocord-nexus/commit/09c5a45ab9ef103ef67080520874b8f474926838) Thanks [@kurages](https://github.com/kurages)! - 依存関係を更新し、Hono 5に対応する。`hiyocord-nexus-core` の `nexusVerifyMiddleware` は、D1など、文字列以外のbindingを持つサービスでも型エラーにならないようにする。
+
 ## 0.9.5
 
 ### Patch Changes

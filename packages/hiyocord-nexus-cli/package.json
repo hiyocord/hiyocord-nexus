@@ -1,6 +1,6 @@
 {
   "name": "@hiyocord/hiyocord-nexus-cli",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "command line tools for hiyocord",
   "license": "MIT",
   "author": "",
@@ -18,7 +18,7 @@
     }
   },
   "dependencies": {
-    "@hiyocord/hiyocord-nexus-core": "^0.9.5",
+    "@hiyocord/hiyocord-nexus-core": "^0.10.0",
     "zod": "^4.3.6"
   },
   "files": [
