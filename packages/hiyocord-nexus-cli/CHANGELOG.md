@@ -1,5 +1,11 @@
 # @hiyocord/hiyocord-nexus-cli
 
+## 0.4.1
+
+### Patch Changes
+
+- [#254](https://github.com/hiyocord/hiyocord-nexus/pull/254) [`93c2d2a`](https://github.com/hiyocord/hiyocord-nexus/commit/93c2d2a6c9f62056a6c6c615d732fae4a6a67b63) Thanks [@kurages](https://github.com/kurages)! - `hiyocord smoke` の `--scenario` に渡すファイルで使う型を、`@hiyocord/hiyocord-nexus-cli/scenario` から読み込めるようにする。
+
 ## 0.4.0
 
 ### Minor Changes
