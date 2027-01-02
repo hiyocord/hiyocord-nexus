@@ -102,7 +102,7 @@ describe('hiyocord', () => {
     const handler = { name: 'sample', description: 'x', ...command };
     setup({}, {
       'app/dist/client/manifest.js': `export default {
-        registry: { get: () => [${JSON.stringify(handler)}] },
+        registry: { get: () => [{ metadata: ${JSON.stringify(handler)} }] },
         service: ${JSON.stringify(all)},
       };`,
     });

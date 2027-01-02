@@ -31,8 +31,8 @@ const options: APIApplicationCommandOption[] = [
 ];
 
 describe('createManifest', () => {
-  const create = (...handlers: object[]) =>
-    createManifest({ get: () => handlers } as never, {
+  const create = (...commands: object[]) =>
+    createManifest({ get: () => commands.map((metadata) => ({ metadata })) } as never, {
       id: 'x', name: 'x', baseUrl: 'https://x.example', publicKey: 'x', signatureAlgorithm: 'ed25519',
     } as never).application_commands;
 
@@ -47,6 +47,10 @@ describe('createManifest', () => {
     const { global, guild } = create({ name: 'a', description: 'd' }, { name: 'b', description: 'd', guildIds: [] });
     expect(global.map((it) => it.name)).toEqual(['a', 'b']);
     expect(guild).toEqual([]);
+  });
+
+  it('calls guildIds when it is a function', () => {
+    expect(create({ name: 'c', description: 'd', guildIds: () => ['1'] }).guild[0]?.guild_id).toEqual(['1']);
   });
 
   it('uses null when a command has no options', () => {
