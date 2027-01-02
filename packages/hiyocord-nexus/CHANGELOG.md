@@ -1,5 +1,12 @@
 # @hiyocord/hiyocord-nexus
 
+## 0.11.3
+
+### Patch Changes
+
+- Updated dependencies [[`db150ae`](https://github.com/hiyocord/hiyocord-nexus/commit/db150ae7fb2a6d4031757c1ca41153b98001d231)]:
+  - @hiyocord/hiyocord-nexus-core@0.11.0
+
 ## 0.11.2
 
 ### Patch Changes

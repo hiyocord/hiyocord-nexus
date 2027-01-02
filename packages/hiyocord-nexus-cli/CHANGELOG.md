@@ -1,5 +1,16 @@
 # @hiyocord/hiyocord-nexus-cli
 
+## 0.5.0
+
+### Minor Changes
+
+- [#258](https://github.com/hiyocord/hiyocord-nexus/pull/258) [`db150ae`](https://github.com/hiyocord/hiyocord-nexus/commit/db150ae7fb2a6d4031757c1ca41153b98001d231) Thanks [@kurages](https://github.com/kurages)! - **破壊的変更**: `createManifest` と `hiyocord pack` を、`@hiyocord/discord-interaction-client` 0.6の登録形式に対応させる。0.5以前を使うサービスは、0.6.2以降に更新する必要がある。
+
+### Patch Changes
+
+- Updated dependencies [[`db150ae`](https://github.com/hiyocord/hiyocord-nexus/commit/db150ae7fb2a6d4031757c1ca41153b98001d231)]:
+  - @hiyocord/hiyocord-nexus-core@0.11.0
+
 ## 0.4.2
 
 ### Patch Changes
