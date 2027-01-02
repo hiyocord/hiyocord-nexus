@@ -41,9 +41,9 @@ describe('release scripts', () => {
 
   it('packs the worker and assets reproducibly', () => {
     setup();
-    run('pack.mjs', [dir, out()]);
+    run('pack.ts', [dir, out()]);
     const first = readFileSync(join(out(), 'release.json'), 'utf8');
-    run('pack.mjs', [dir, out()]);
+    run('pack.ts', [dir, out()]);
     expect(readFileSync(join(out(), 'release.json'), 'utf8')).toBe(first);
 
     expect(JSON.parse(first)).toMatchObject({ id: 'example', version: '1.2.3' });
@@ -53,7 +53,7 @@ describe('release scripts', () => {
 
   it('includes the health check and version metadata', () => {
     setup({ version_metadata: { binding: 'VERSION' } }, { healthPath: '/health' });
-    run('pack.mjs', [dir, out()]);
+    run('pack.ts', [dir, out()]);
     const release = JSON.parse(readFileSync(join(out(), 'release.json'), 'utf8'));
     expect(release.health_path).toBe('/health');
     expect(release.worker.bindings).toContainEqual({ type: 'version_metadata', name: 'VERSION' });
@@ -61,7 +61,7 @@ describe('release scripts', () => {
 
   it('rejects a health check without version metadata', () => {
     setup({}, { healthPath: '/health' });
-    expect(() => run('pack.mjs', [dir, out()])).toThrow('version_metadata');
+    expect(() => run('pack.ts', [dir, out()])).toThrow('version_metadata');
   });
 
   it.each([
@@ -71,6 +71,6 @@ describe('release scripts', () => {
     ['durable_objects', { durable_objects: { bindings: [{ name: 'DO' }] } }],
   ])('rejects a config with %s', (message, config) => {
     setup(config);
-    expect(() => run('pack.mjs', [dir, out()])).toThrow(message);
+    expect(() => run('pack.ts', [dir, out()])).toThrow(message);
   });
 });

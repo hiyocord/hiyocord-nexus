@@ -1,7 +1,7 @@
 /**
  * ビルド済みのWorkerを、配布用の成果物(bundle.tar.gzとrelease.json)にまとめる
  *
- * Usage: node scripts/release/pack.mjs <パッケージのディレクトリ> <出力先>
+ * Usage: node scripts/release/pack.ts <パッケージのディレクトリ> <出力先>
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,9 +12,9 @@ import { gzipSync } from "node:zlib";
 
 const [packageDir, outDir] = process.argv.slice(2);
 if (!packageDir || !outDir) {
-  throw new Error("Usage: pack.mjs <packageDir> <outDir>");
+  throw new Error("Usage: pack.ts <packageDir> <outDir>");
 }
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
 const { version, healthPath } = readJson(join(packageDir, "package.json"));
 const deployDir = join(packageDir, ".wrangler/deploy");
@@ -23,19 +23,19 @@ const config = readJson(configPath);
 const workerDir = dirname(configPath);
 
 // 配布先に依存する値や、release.jsonで表現できない設定が含まれている場合は中止する
-const problems = [];
+const problems: string[] = [];
 if (!version) problems.push("package.json has no version");
 if (healthPath && !config.version_metadata) problems.push("healthPath requires version_metadata");
 if (config.routes?.length || config.route) problems.push("routes must not be included");
-if (config.kv_namespaces.some((it) => it.id)) problems.push("KV id must not be included");
+if (config.kv_namespaces.some((it: { id?: string }) => it.id)) problems.push("KV id must not be included");
 if (Object.keys(config.vars ?? {}).length) problems.push("vars are not supported");
 if (config.triggers?.crons?.length) problems.push("crons are not supported");
-for (const [key, value] of Object.entries(config)) {
+for (const [key, value] of Object.entries<any>(config)) {
   const items = Array.isArray(value) ? value : (value?.bindings ?? value?.producers ?? []);
   const known = ["kv_namespaces", "compatibility_flags", "rules", "definedEnvironments", "routes"];
   if (!known.includes(key) && items.length) problems.push(`${key} is not supported`);
 }
-const modules = readdirSync(workerDir, { recursive: true }).filter((it) => /\.(m?js|wasm)$/.test(it));
+const modules = readdirSync(workerDir, { recursive: true, encoding: "utf8" }).filter((it) => /\.(m?js|wasm)$/.test(it));
 if (modules.length !== 1 || modules[0] !== config.main) {
   problems.push(`expected a single module, but found: ${modules.join(", ")}`);
 }
@@ -81,7 +81,7 @@ try {
       compatibility_flags: config.compatibility_flags,
       observability: config.observability,
       bindings: [
-        ...config.kv_namespaces.map((it) => ({ type: "kv_namespace", name: it.binding })),
+        ...config.kv_namespaces.map((it: { binding: string }) => ({ type: "kv_namespace", name: it.binding })),
         ...(config.version_metadata ? [{ type: "version_metadata", name: config.version_metadata.binding }] : []),
       ],
       ...(config.assets && {
