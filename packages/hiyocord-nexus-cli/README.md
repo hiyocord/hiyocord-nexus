@@ -8,7 +8,7 @@ hiyocordのサービスを開発するためのコマンドです。
 | `hiyocord smoke <releaseDir> [--scenario <file>]` | 成果物をローカルで起動し、updaterの動作確認とnexusからの操作に応答するか確認する |
 | `hiyocord gen-key [--format text\|json]` | Ed25519の鍵を作る |
 
-`pack` は、`hiyocord-service.json` があるディレクトリで実行します。
+`pack` は、`hiyocord-service.json` があるディレクトリで実行します。名前、権限、コマンド、`inputs` などの形式も確認し、nexusやupdaterが受け付けない値があれば中止します。
 
 ## 対応しているツール
 `cf` と `wrangler` のどちらのプロジェクトでも使えます。

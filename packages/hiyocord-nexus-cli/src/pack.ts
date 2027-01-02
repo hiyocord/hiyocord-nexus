@@ -8,6 +8,11 @@ import { gzipSync } from "node:zlib";
 import { createManifest } from "@hiyocord/hiyocord-nexus-core";
 import { readBuildOutput } from "./build-output.js";
 import { defineCommand } from "./command.js";
+import { findDuplicates, validateCommands, validateDescriptor, validateInputs, validateService } from "./validate.js";
+
+const assertNoProblems = (problems: string[]) => {
+  if (problems.length) throw new Error(`配布できません:\n- ${problems.join("\n- ")}`);
+};
 
 /** ビルド済みのサービスを、配布用の成果物(bundle.tar.gzとrelease.json)にまとめる */
 export default defineCommand(
@@ -17,10 +22,16 @@ export default defineCommand(
     const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
     const { version, healthPath, inputs = [] } = readJson(join(packageDir, "package.json"));
-    const { id } = readJson("hiyocord-service.json");
+    const descriptor = readJson("hiyocord-service.json");
+    const { id } = descriptor;
     const { workerDir, clientDir, worker, kv, d1, versionMetadata, ...output } = readBuildOutput(packageDir);
 
-    const problems = [...output.problems];
+    const problems = [...output.problems, ...validateDescriptor(descriptor)];
+    const inputProblems = validateInputs(inputs);
+    problems.push(...inputProblems);
+    if (!inputProblems.length) {
+      problems.push(...findDuplicates([...kv, ...d1, ...(versionMetadata ? [versionMetadata] : []), ...inputs.map((it: { name: string }) => it.name)]));
+    }
     if (!version) problems.push("package.jsonにversionがありません");
     if (!healthPath || !versionMetadata) problems.push("動作確認に使うhealthPathとversion_metadataが必要です");
     // manifest.jsはコマンドの一覧を作るためのもので、Viteが自動でアセットに含める。配信はしない
@@ -32,13 +43,15 @@ export default defineCommand(
     if (assets.length && !assets.includes("index.html")) problems.push(`静的アセットにはindex.htmlが必要です: ${assets.join(", ")}`);
     const modules = readdirSync(workerDir, { recursive: true, encoding: "utf8" }).filter((it) => /\.(m?js|wasm)$/.test(it));
     if (!modules.includes(worker.main_module) || modules.some((it) => !it.endsWith(".js"))) problems.push(`対応していないファイルがあります: ${modules.join(", ")}`);
-    if (problems.length) throw new Error(`配布できません:\n- ${problems.join("\n- ")}`);
+    assertNoProblems(problems);
 
     // コマンドの一覧は、コードから作る。デプロイ時に決まる値は含めない
     const { default: { registry, service } } = await import(pathToFileURL(resolve(clientDir, "manifest.js")).href);
+    assertNoProblems(validateService(service));
     const { id: _id, base_url, public_key, signature_algorithm, ...manifest } = createManifest(registry, {
       ...service, id, baseUrl: "https://example.com", publicKey: "", signatureAlgorithm: "ed25519",
     });
+    assertNoProblems(validateCommands(manifest.application_commands));
 
     const staging = mkdtempSync(join(tmpdir(), "release-"));
     try {

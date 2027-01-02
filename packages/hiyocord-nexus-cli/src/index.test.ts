@@ -15,7 +15,7 @@ describe('hiyocord', () => {
 
   const setup = (config = {}, files: Record<string, string> = {}) => {
     const all = {
-      'hiyocord-service.json': JSON.stringify({ id: 'example' }),
+      'hiyocord-service.json': JSON.stringify({ schema_version: 1, id: 'example', channel: 'example-stable' }),
       'app/package.json': JSON.stringify({ type: 'module', version: '1.2.3', healthPath: '/health' }),
       'app/.wrangler/deploy/config.json': JSON.stringify({ configPath: '../../dist/worker/wrangler.json' }),
       'app/dist/worker/wrangler.json': JSON.stringify({
@@ -28,7 +28,7 @@ describe('hiyocord', () => {
       'app/dist/client/.assetsignore': '',
       'app/dist/client/manifest.js': `export default {
         registry: { get: () => [] },
-        service: { name: 'Example', description: '', permissions: [] },
+        service: { name: 'Example', description: '', permissions: [], messageComponentIds: [], modalSubmitIds: [] },
       };`,
       ...files,
     };
@@ -97,6 +97,57 @@ describe('hiyocord', () => {
     expect(stderr).toContain(message);
   });
 
+  const packService = (service = {}, command = {}) => {
+    const all = { name: 'Example', description: '', permissions: [], messageComponentIds: [], modalSubmitIds: [], ...service };
+    const handler = { name: 'sample', description: 'x', ...command };
+    setup({}, {
+      'app/dist/client/manifest.js': `export default {
+        registry: { get: () => [${JSON.stringify(handler)}] },
+        service: ${JSON.stringify(all)},
+      };`,
+    });
+    return pack();
+  };
+
+  it('accepts a valid manifest', () => {
+    const permissions = [{ type: 'DISCORD_BOT' }, { type: 'DISCORD_API_SCOPE', scopes: { '/channels/:channel_id/messages': ['POST'] } }];
+    expect(packService({ permissions, iconUrl: 'https://example.com/icon.png' }, { name: '認証-init', guildIds: ['1'] })).toMatchObject({ status: 0 });
+    expect(readRelease().manifest.permissions).toEqual(permissions);
+  });
+
+  it.each([
+    ['an empty name', { name: '' }, {}, 'service.name'],
+    ['missing permissions', { permissions: undefined }, {}, 'service.permissions'],
+    ['an unknown permission', { permissions: [{ type: 'DISCORD' }] }, {}, 'service.permissions.0.type'],
+    ['missing scopes', { permissions: [{ type: 'DISCORD_API_SCOPE' }] }, {}, 'service.permissions.0.scopes'],
+    ['a lowercase method', { permissions: [{ type: 'DISCORD_API_SCOPE', scopes: { '/users': ['get'] } }] }, {}, 'service.permissions.0.scopes./users.0'],
+    ['a relative path', { permissions: [{ type: 'DISCORD_API_SCOPE', scopes: { users: ['GET'] } }] }, {}, 'service.permissions.0.scopes.users'],
+    ['an invalid icon', { iconUrl: 'icon.png' }, {}, 'service.iconUrl'],
+    ['an uppercase command', {}, { name: 'Sample' }, 'application_commands.global.0.name'],
+    ['a command without a description', {}, { description: '' }, 'application_commands.global.0.description'],
+  ])('rejects %s in the manifest', (_, service, command, message) => {
+    const { status, stderr } = packService(service, command);
+    expect(status).toBe(1);
+    expect(stderr).toContain('配布できません');
+    expect(stderr).toContain(`- ${message}: `);
+  });
+
+  it.each([
+    ['an invalid id', { id: 'Example' }, [], 'hiyocord-service.json.id: '],
+    ['a missing channel', { channel: undefined }, [], 'hiyocord-service.json.channel: '],
+    ['a lowercase input', {}, [{ name: 'api_key' }], 'inputs.0.name: '],
+    ['an input nobody can set', {}, [{ name: 'KEY', editable: false }], 'inputs.0: '],
+    ['a duplicated name', {}, [{ name: 'VERSION' }], 'VERSIONが重複しています'],
+  ])('rejects %s', (_, descriptor, inputs, message) => {
+    setup({}, {
+      'hiyocord-service.json': JSON.stringify({ schema_version: 1, id: 'example', channel: 'example-stable', ...descriptor }),
+      'app/package.json': JSON.stringify({ type: 'module', version: '1.2.3', healthPath: '/health', inputs }),
+    });
+    const { status, stderr } = pack();
+    expect(status).toBe(1);
+    expect(stderr).toContain(`- ${message}`);
+  });
+
   describe('with the build output of cf', () => {
     const output = 'app/.cloudflare/output/v1';
     const setupCf = (config = {}, files: Record<string, string> = {}) => {
@@ -114,7 +165,7 @@ describe('hiyocord', () => {
         [`${output}/workers/default/bundle/index.js`]: 'export default {}',
         [`${output}/workers/default/assets/manifest.js`]: `export default {
           registry: { get: () => [] },
-          service: { name: 'Example', description: '', permissions: [] },
+          service: { name: 'Example', description: '', permissions: [], messageComponentIds: [], modalSubmitIds: [] },
         };`,
         ...files,
       });

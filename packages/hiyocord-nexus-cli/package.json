@@ -12,7 +12,8 @@
     "hiyocord": "dist/index.js"
   },
   "dependencies": {
-    "@hiyocord/hiyocord-nexus-core": "^0.9.5"
+    "@hiyocord/hiyocord-nexus-core": "^0.9.5",
+    "zod": "^4.3.6"
   },
   "files": [
     "dist",
