@@ -1,5 +1,13 @@
 # @hiyocord/hiyocord-nexus-cli
 
+## 0.4.0
+
+### Minor Changes
+
+- [#252](https://github.com/hiyocord/hiyocord-nexus/pull/252) [`563f521`](https://github.com/hiyocord/hiyocord-nexus/commit/563f5211e28f951793f1fb1d11ac00c3a05deddc) Thanks [@kurages](https://github.com/kurages)! - **破壊的変更**: コマンドを `hiyocord` のサブコマンドにまとめる。`gen-key` は `hiyocord gen-key` で実行する。
+  
+  サービスの配布物を作る `hiyocord pack` と、配布前の動作確認を行う `hiyocord smoke` を追加する。サービスごとに `pack.mjs` と `smoke.mjs` を置く必要がなくなる。どちらも、`cf` と `wrangler` のプロジェクトに対応する。`pack` は、名前、権限、コマンド、`inputs` などの形式も確認する。
+
 ## 0.3.0
 
 ### Minor Changes
