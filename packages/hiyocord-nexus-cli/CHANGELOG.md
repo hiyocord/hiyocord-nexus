@@ -1,5 +1,12 @@
 # @hiyocord/hiyocord-nexus-cli
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`09c5a45`](https://github.com/hiyocord/hiyocord-nexus/commit/09c5a45ab9ef103ef67080520874b8f474926838)]:
+  - @hiyocord/hiyocord-nexus-core@0.10.0
+
 ## 0.4.1
 
 ### Patch Changes
