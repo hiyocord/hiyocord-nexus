@@ -2,9 +2,11 @@
   "extends": "@hiyocord/tsconfig/workers/tsconfig.json",
   "compilerOptions": {
     "target": "esnext",
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
   "include": [
-    "src/**/*"
+    "src/**/*",
+    "cloudflare.config.ts"
   ]
 }

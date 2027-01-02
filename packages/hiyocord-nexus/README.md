@@ -10,7 +10,7 @@
 
 開発用に手動でデプロイする場合は、ルートで `npm run build` の後に `npm run deploy` を実行する。`workers.dev` で配信し、KVがなければ作成する。**installerでデプロイしたnexusに対しては実行しない。** updaterやサービスとの接続が失われる。
 
-KVのIDと独自ドメインを指定する場合は、ビルド後の `dist/hiyocord_nexus/wrangler.json` に書き込む。
+KVのIDと独自ドメインを指定する場合は、ビルド後の `.cloudflare/output/v1/workers/default/worker.config.json` の `env.KV.id` と `domains` に書き込む。
 
 ## 成果物の配布
 

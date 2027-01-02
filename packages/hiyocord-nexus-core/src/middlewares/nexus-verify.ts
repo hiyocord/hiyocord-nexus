@@ -8,8 +8,9 @@ import { cloneRawRequest } from "hono/request";
  *
  * @param publicKeyEnv - Environment variable name containing Nexus's public key
  */
-export const getNexusVerifyMiddleware = (publicKeyEnv: string) => {
-  return createMiddleware<{Bindings: {[publicKeyEnv]: string}}>(async (c, next) => {
+export const getNexusVerifyMiddleware = <T extends string>(publicKeyEnv: T) => {
+  // ほかの環境変数の型は制限しない。D1など、文字列以外のbindingを持つサービスでも使えるようにする
+  return createMiddleware<{Bindings: {[K in T]?: string}}>(async (c, next) => {
     const headerTimestamp = c.req.header("X-Hiyocord-Timestamp");
     const signature = c.req.header("X-Hiyocord-Signature");
     const algorithm = c.req.header("X-Hiyocord-Algorithm");

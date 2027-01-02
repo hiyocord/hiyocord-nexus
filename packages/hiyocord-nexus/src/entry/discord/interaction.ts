@@ -5,6 +5,7 @@ import { createMiddleware } from "hono/factory";
 import { InteractionTransferService } from "../../usecase/interaction";
 import { createApplicationContext } from "../../application-context";
 import { cloneRawRequest } from "hono/request";
+import type { APIInteraction } from "@hiyocord/hiyocord-nexus-types";
 
 const verify = createMiddleware<HonoEnv>(async (c, next) => {
     const signature = c.req.header('X-Signature-Ed25519');
@@ -22,9 +23,9 @@ const verify = createMiddleware<HonoEnv>(async (c, next) => {
 
 export default (app: Hono<HonoEnv>) => {
   app.post("/interactions", verify, async c => {
-    const interaction = await c.req.json()
+    const interaction = await c.req.json<APIInteraction>()
     // DiscordがInteractions Endpoint URLを保存するときの疎通確認。応答しないとURLを保存できない
-    if (interaction.type === InteractionType.PING) {
+    if (Number(interaction.type) === InteractionType.PING) {
       return c.json({ type: InteractionResponseType.PONG })
     }
     const ctx = createApplicationContext(c)

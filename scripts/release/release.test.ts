@@ -11,20 +11,22 @@ describe('release scripts', () => {
   const out = () => join(dir, 'out');
   const run = (name: string, args: string[]) => execFileSync('node', [script(name), ...args], { stdio: 'pipe', encoding: 'utf8' });
 
+  const output = '.cloudflare/output/v1/workers/default';
+  const VERSION = { type: 'version-metadata' };
   const setup = (config = {}, packageJson = {}) => {
     const files = {
       'package.json': JSON.stringify({ version: '1.2.3', ...packageJson }),
-      '.wrangler/deploy/config.json': JSON.stringify({ configPath: '../../dist/worker/wrangler.json' }),
-      'dist/worker/wrangler.json': JSON.stringify({
+      [`${output}/worker.config.json`]: JSON.stringify({
         name: 'example',
-        main: 'index.js',
-        kv_namespaces: [{ binding: 'KV' }],
-        assets: { directory: '../client' },
+        compatibilityDate: '2025-10-08',
+        env: { KV: { type: 'kv' } },
+        assets: { notFoundHandling: 'single-page-application', runWorkerFirst: ['/api/*'] },
+        manifest: { type: 'partial', mainModule: 'index.js', modules: {} },
         ...config,
       }),
-      'dist/worker/index.js': 'export default {}',
-      'dist/client/index.html': '<html></html>',
-      'dist/client/.assetsignore': '',
+      [`${output}/bundle/index.js`]: 'export default {}',
+      [`${output}/assets/index.html`]: '<html></html>',
+      [`${output}/assets/.assetsignore`]: '',
     };
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(join(dir, path, '..'), { recursive: true });
@@ -46,13 +48,22 @@ describe('release scripts', () => {
     run('pack.ts', [dir, out()]);
     expect(readFileSync(join(out(), 'release.json'), 'utf8')).toBe(first);
 
-    expect(JSON.parse(first)).toMatchObject({ id: 'example', version: '1.2.3' });
+    expect(JSON.parse(first)).toMatchObject({
+      id: 'example',
+      version: '1.2.3',
+      worker: {
+        main_module: 'index.js',
+        compatibility_date: '2025-10-08',
+        bindings: [{ type: 'kv_namespace', name: 'KV' }],
+        assets: { not_found_handling: 'single-page-application', run_worker_first: ['/api/*'] },
+      },
+    });
     const files = execFileSync('tar', ['-tzf', join(out(), 'bundle.tar.gz')], { encoding: 'utf8' }).trim().split('\n');
     expect(files).toEqual(['assets/', 'assets/index.html', 'worker/', 'worker/index.js']);
   });
 
   it('includes the health check and version metadata', () => {
-    setup({ version_metadata: { binding: 'VERSION' } }, { healthPath: '/health' });
+    setup({ env: { VERSION } }, { healthPath: '/health' });
     run('pack.ts', [dir, out()]);
     const release = JSON.parse(readFileSync(join(out(), 'release.json'), 'utf8'));
     expect(release.health_path).toBe('/health');
@@ -65,10 +76,11 @@ describe('release scripts', () => {
   });
 
   it.each([
-    ['routes', { routes: [{ pattern: 'example.com' }] }],
-    ['KV id', { kv_namespaces: [{ binding: 'KV', id: 'x' }] }],
-    ['d1_databases', { d1_databases: [{ binding: 'DB' }] }],
-    ['durable_objects', { durable_objects: { bindings: [{ name: 'DO' }] } }],
+    ['triggers', { triggers: [{ type: 'fetch', pattern: 'example.com/*' }] }],
+    ['domains', { domains: ['example.com'] }],
+    ['KV id', { env: { KV: { type: 'kv', id: 'x' } } }],
+    ['d1', { env: { DB: { type: 'd1' } } }],
+    ['exports', { exports: { Counter: { type: 'durable-object', storage: 'sqlite' } } }],
   ])('rejects a config with %s', (message, config) => {
     setup(config);
     expect(() => run('pack.ts', [dir, out()])).toThrow(message);
