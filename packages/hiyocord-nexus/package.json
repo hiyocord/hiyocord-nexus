@@ -9,8 +9,8 @@
     "start": "vite dev",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc -p tsconfig.app.json --noEmit --emitDeclarationOnly false",
-    "deploy": "wrangler deploy --config dist/hiyocord_nexus/wrangler.json",
-    "dev-deploy": "wrangler versions upload --config dist/hiyocord_nexus/wrangler.json"
+    "deploy": "cf deploy --prebuilt",
+    "dev-deploy": "cf workers versions create --prebuilt"
   },
   "dependencies": {
     "@hiyocord/discord-rest-api": "^2.2.0",
@@ -20,7 +20,7 @@
     "@hono/zod-openapi": "^1.2.2",
     "@hono/zod-validator": "^0.9.0",
     "discord-interactions": "^4.4.0",
-    "hono": "^4.12.0",
+    "hono": "^5.0.0",
     "zod": "^4.3.6"
   }
 }
